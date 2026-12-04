@@ -53,17 +53,21 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
 import live as live_mode
 import spot_credentials
 from player import Playback
 from spot_playback import envelope_name, use_envelope
-from spot_session import BY_NAME, COMMANDS, DEFAULT_HOST, explain, plan_length_s
+from spot_session import BY_NAME, COMMANDS, DEFAULT_HOST, FREEZE_STOP_S, explain, plan_length_s
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INTERFACE_VERSION = 1
+SPEC = "spot-plan/1"    # the plan format this player loads: ENCORE spot_driver.plan() output
+# The socket ops (/ws), as ENCORE's player contract lists them. Any page may send "stop"; the rest are
+# the claimed operator's. "live" exists only with --live.
+OPS = ["beat", "stop", "release", "connect", "disconnect", "cmd", "load", "arm", "start"]
 ORIGIN_LOCAL = re.compile(r"http://(127\.0\.0\.1|localhost)(:\d+)?")
 
 
@@ -261,7 +265,12 @@ def make_app(p):
                          "limits": p.live.describe()["limits"]} if p.live else None,
                 "states": ["EMPTY", "LOADED", "ARMED", "PLAYING", "DONE", "STOPPED"],
                 "start": "accepted only while the operator has ARMED the show; at is wall-clock seconds",
-                "never": ["release the E-Stop", "arm a show", "send Spot a command"]}
+                "never": ["release the E-Stop", "arm a show", "send Spot a command"],
+                # ENCORE's player contract (encore docs/proposals/player-contract.md). "token": the
+                # client holding the operator's token arms, starts and releases over /ws; the HTTP
+                # calls above never do. A stop is Spot's E-Stop: it sits, then its power is cut.
+                "spec": SPEC, "operator": "token", "ops": OPS + (["live"] if p.live else []),
+                "beat_timeout_ms": round(FREEZE_STOP_S * 1000), "stop": "sit, then cut power"}
 
     @app.get("/api/plans")
     def plans():
@@ -286,8 +295,17 @@ def make_app(p):
         except Exception as e:
             fail(e)
 
+    def origin_ok(origin):
+        """The Origins /ws and /api/stop accept: none (a script), this player's own page, ENCORE
+        (127.0.0.1 or localhost, any port, which is also the SSH tunnel) and any --allow-origin."""
+        return not origin or bool(ORIGIN_LOCAL.fullmatch(origin)) or origin in p.origins
+
     @app.post("/api/stop")
-    def stop(body: dict = Body(default={})):
+    def stop(request: Request, body: dict = Body(default={})):
+        # A website open in a browser near Spot can't stop a run (the player contract's rule). STOP on
+        # the operator page goes over /ws, so it is unaffected.
+        if not origin_ok(request.headers.get("origin")):
+            raise HTTPException(status_code=403, detail="refused: a stop from this page's origin")
         p.stop(f"interface: {body.get('why') or 'stop'}")
         return {"ok": True, "estop": "STOPPED"}
 
@@ -305,7 +323,8 @@ def make_app(p):
         if p.session and p.session.released:
             p.stop("a new operator page took over")
         p.operator_token = secrets.token_urlsafe(24)
-        p.log("a page claimed the operator role")
+        client = re.sub(r"[^\w .:-]", "", str(body.get("client") or "a page"))[:60]
+        p.log(f"{client} claimed the operator role")
         return {"token": p.operator_token}
 
     @app.websocket("/ws")
@@ -313,8 +332,7 @@ def make_app(p):
         # A browser always sends its page's Origin. Accept this player's own page, ENCORE (127.0.0.1 or
         # localhost, any port, which is also the SSH tunnel) and any --allow-origin; refuse other sites,
         # so a web page elsewhere in the browser can't open the socket. Scripts send no Origin.
-        origin = sock.headers.get("origin")
-        if origin and not (ORIGIN_LOCAL.fullmatch(origin) or origin in p.origins):
+        if not origin_ok(sock.headers.get("origin")):
             await sock.close(code=1008)
             return
         await sock.accept()
