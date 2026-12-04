@@ -63,6 +63,9 @@ async def run(base, code):
           "describe names the player, robot, interface and fake")
     check(d.get("operator") == "token" and {"beat", "stop", "release", "load", "arm", "start"} <= set(d.get("ops", [])),
           f"describe gives operator and ops ({d.get('operator')}, {d.get('ops')})")
+    check(all(k in d for k in ("limits", "speeds_allowed", "model", "calibration", "overrides", "stop", "commit"))
+          and d["limits"].get("sourced") is False and 1.0 in d["speeds_allowed"],
+          "describe gives limits, speeds_allowed, model, calibration, overrides, stop and commit")
     timeout_s = d.get("beat_timeout_ms", 0) / 1000
     check(0 < timeout_s <= 1.0 and d.get("spec"), f"describe gives beat_timeout_ms {d.get('beat_timeout_ms')} and spec")
 

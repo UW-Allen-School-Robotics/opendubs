@@ -58,8 +58,8 @@ from fastapi.staticfiles import StaticFiles
 
 import live as live_mode
 import spot_credentials
-from player import Playback
-from spot_playback import envelope_name, use_envelope
+from player import SPEEDS, Playback
+from spot_playback import active_envelope, envelope_name, use_envelope
 from spot_session import BY_NAME, COMMANDS, DEFAULT_HOST, FREEZE_STOP_S, explain, plan_length_s
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -69,6 +69,20 @@ SPEC = "spot-plan/1"    # the plan format this player loads: ENCORE spot_driver.
 # the claimed operator's. "live" exists only with --live.
 OPS = ["beat", "stop", "release", "connect", "disconnect", "cmd", "load", "arm", "start"]
 ORIGIN_LOCAL = re.compile(r"http://(127\.0\.0\.1|localhost)(:\d+)?")
+
+
+def limits():
+    """The limits a real Spot is held to now (the active envelope), as the player contract's describe has
+    them. The numbers are ours and unmeasured at Spot, so sourced is false."""
+    env = active_envelope()
+    out = {"envelope": envelope_name(), "parts": sorted(env["parts"]), "sourced": False,
+           "arm": {j: {"range_deg": list(r), "speed_deg_s": env["arm_speed_deg"]} for j, r in env["arm"].items()},
+           "body": {k: {"offset": v, "speed": env["body_speed"][k], "units": "m" if k == "height" else "deg"}
+                    for k, v in env["body"].items()}}
+    if "BASE" in env["parts"]:
+        out["base"] = {"speed_m_s": env["base_speed"], "turn_deg_s": env["base_turn_deg"],
+                       "radius_m": env["base_radius"], "gaits": sorted(env["gaits"]), "swings": sorted(env["swings"])}
+    return out
 
 
 def _commit():
@@ -270,7 +284,9 @@ def make_app(p):
                 # client holding the operator's token arms, starts and releases over /ws; the HTTP
                 # calls above never do. A stop is Spot's E-Stop: it sits, then its power is cut.
                 "spec": SPEC, "operator": "token", "ops": OPS + (["live"] if p.live else []),
-                "beat_timeout_ms": round(FREEZE_STOP_S * 1000), "stop": "sit, then cut power"}
+                "beat_timeout_ms": round(FREEZE_STOP_S * 1000), "stop": "sit, then cut power",
+                "limits": limits(), "speeds_allowed": list(SPEEDS), "model": None, "calibration": {},
+                "overrides": []}
 
     @app.get("/api/plans")
     def plans():
