@@ -11,7 +11,7 @@
     | **Install timing** | Assemble any time; it mounts to the frame **underside**, so install *after* the [wheels](wheel-install.md) are on (step 7) — or with the robot jacked up for clearance |
     | **Optional?** | Yes — one of several odometry sources |
 
-<div class="embed-facade" markdown="1" style="--embed-aspect: 78%" data-embed="https://mycs440.autodesk360.com/g/shares/SH90d2dQT28d5b602811c1903895fbcdd3cf?mode=embed" data-title="OTOS module — Fusion 3D viewer">
+<div class="embed-facade" markdown="1" style="--embed-aspect: 78%" data-embed="https://mycs440.autodesk360.com/g/shares/SH0b002QT4f665d759cf29983ae939405eab?mode=embed" data-title="OTOS module — Fusion 3D viewer">
 ![OTOS sensor module — click to open the interactive Fusion 3D viewer](../assets/build/otos/hero.png)
 <span class="embed-facade__play">▶ Open the interactive 3D model</span>
 </div>
@@ -37,7 +37,7 @@ recommended **10 mm** height above the ground plane.
 
 ## CAD & 3D model
 
-- **View in browser (Fusion):** <https://a360.co/3UyyBKq> — or click the hero above to load it inline.
+- **View in browser (Fusion):** <https://a360.co/4fkn74T> — or click the hero above to load it inline.
 - **Download:** *TODO — export STEP + the enclosure STLs into `hardware/`*
 
 ## Bill of materials
