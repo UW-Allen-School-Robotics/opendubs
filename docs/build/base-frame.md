@@ -326,6 +326,12 @@ form the **432 × 624 mm** rectangle.
   <figcaption>Frame propped up to get at the underside. The vertical goRAIL sections are the start of the <a href="upper-frame.md">upper frame</a>, added later.</figcaption>
 </figure>
 
+!!! warning "Front uprights: outer screw pair only"
+    The two goRAIL uprights (`1118-0024-0192`) that stand on the side channels above the
+    front hub shafts take only their outer pair of M4 × 10 mm screws, the pair nearer the
+    outside face of the robot. Leave out the inner pair, because those screws go up from
+    inside the channel and their heads would sit in the belt's path.
+
 !!! tip "Check the diagonals, then torque"
     The quad block mounts hold each corner at ninety degrees, so the rectangle comes out
     square more or less by construction. Measuring both diagonals before you torque the
