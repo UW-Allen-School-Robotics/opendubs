@@ -9,7 +9,7 @@
     | **Prerequisites** | [Base Frame](base-frame.md); [Power Bay](power-bay.md) *(TODO confirm order)* |
     | **Mates to** | Right/lower side of the frame; power bay; sensors |
 
-<div class="embed-facade" markdown="1" style="--embed-aspect: 63%" data-embed="https://mycs440.autodesk360.com/g/shares/SH90d2dQT28d5b602811a889c3ad720963ae?mode=embed" data-title="Electronics bay — Fusion 3D viewer">
+<div class="embed-facade" markdown="1" style="--embed-aspect: 63%" data-embed="https://mycs440.autodesk360.com/g/shares/SH0b002QT4f665d759cfac27c915ef31a3fe?mode=embed" data-title="Electronics bay — Fusion 3D viewer">
 ![OpenDubs electronics bay CAD — click to open the interactive Fusion 3D viewer](../assets/build/electronics-bay/hero.png)
 <span class="embed-facade__play">▶ Open the interactive 3D model</span>
 </div>
@@ -63,7 +63,7 @@ the grid plate with **M4 screws**.
 
 ## CAD & 3D model
 
-- **View in browser (Fusion):** <https://a360.co/4wDfT1I> — or click the hero above to load it inline.
+- **View in browser (Fusion):** <https://a360.co/3VjQBct> — or click the hero above to load it inline.
 - **Download:** *TODO — export STEP + the two printed-part STLs into `hardware/`*
 
 ## Wiring
