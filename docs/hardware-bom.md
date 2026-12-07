@@ -53,7 +53,6 @@ part used in two places is listed once, with the quantities added.
 | [M5Stack StamPLC controller](https://www.digikey.com/en/products/detail/m5stack-technology-co-ltd/K141/26459381) | `K141` | 1 | [Right Upper Electronics Bay](build/upper-right-electronics-bay.md) | The mobile base's edge controller. Available from many sources; DigiKey (shown) stocks well for US-based teams. |
 | [M5Stack StamPLC PoE module](https://www.digikey.com/en/products/detail/m5stack-technology-co-ltd/A165/28968801) | `A165` | 1 | [Right Upper Electronics Bay](build/upper-right-electronics-bay.md) | Adds PoE Ethernet to the StamPLC — the StamPLC<->Thor transport rides this. Many sources; DigiKey stocks well for US teams. |
 | [Micro-Fit 3.0 4-pin cable (Thor DC input)](https://a.co/d/06nenwIA) | `B07Z6BJCVH` | 1 | [Mini Power Module (logic bus)](build/mini-power-module.md) | Sold as an ATX 4-pin 12 V cable — the housing fits Thor, the PIN ASSIGNMENT DOES NOT. Verify against Thor's pinout and re-pin before first power-on; do not trust wire colors. |
-| [goBILDA 1205-series dual block mount (2-pack)](https://www.servocity.com/1205-series-dual-block-mount-1-5-2-pack/) | — | 1 | [Thor Install](build/thor-install.md) | The 2-pack gives the two dual blocks that clamp the Thor cradle to the rail. |
 | [Orbbec Femto Bolt depth camera](https://store.orbbec.com/products/femto-bolt) | `100100433` | 1 | [Depth Camera Mount (Femto Bolt)](build/depth-camera.md) | Optional. A time-of-flight depth camera; an alternative to the RealSense D415. |
 | [Raspberry Pi 5, 4 GB](https://www.raspberrypi.com/products/raspberry-pi-5/) | — | 1 | [Stage Display Box](build/stage-display.md) | Optional, for shows. The box's computer. 4 GB is plenty. A Raspberry Pi 4 runs the same image and makes a good spare. |
 | [Raspberry Pi 27 W USB-C power supply](https://www.raspberrypi.com/products/27w-power-supply/) | — | 1 | [Stage Display Box](build/stage-display.md) | Optional, for shows. The official supply for the Pi 5; a weaker one shows as an under-voltage warning on the stage page. A Pi 4 takes the official 15 W one. |
@@ -77,6 +76,8 @@ The goBILDA frame parts, quantities totalled across the build.
 | 1118 Series Open goRAIL, 192 mm | `1118-0024-0192` | 4 | [ServoCity](https://www.servocity.com/1118-series-open-gorail-192mm-length/) |
 | U-channel, 17-hole, 432 mm | `1120-0017-0432` | 3 | [goBILDA](https://www.gobilda.com/1120-series-u-channel-17-hole-432mm-length/) |
 | U-channel, 25-hole, 624 mm | `1120-0025-0624` | 2 | [goBILDA](https://www.gobilda.com/1120-series-u-channel-25-hole-624mm-length/) |
+| goBILDA 1121 low-side U-channel (11 hole; 288 mm) | `1121-0011-0288` | 2 | [ServoCity](https://www.servocity.com/1121-series-low-side-u-channel-11-hole-288mm-length/) |
+| goBILDA 1121 low-side U-channel (17 hole; 432 mm) | `1121-0017-0432` | 2 | [ServoCity](https://www.servocity.com/1121-series-low-side-u-channel-17-hole-432mm-length/) |
 | Quad block mount | `1201-0043-0002` | 6 | [ServoCity](https://www.servocity.com/1201-series-quad-block-pattern-mount-43-2/) |
 | M4 standoff, 6 mm OD, 43 mm | `1501-0006-0430` | 4 | [ServoCity](https://www.servocity.com/1501-series-m4-x-0-7mm-standoff-6mm-od-43mm-length-4-pack/) |
 | Bearing, 6 mm ID | `1611-0514-0006` | 4 | [goBILDA](https://www.gobilda.com/1611-series-flanged-ball-bearing-6mm-id-x-14mm-od-5mm-thickness-2-pack/) |
@@ -101,8 +102,8 @@ Prices read 2026-10-09 to 2026-12-06, in US dollars, before tax and shipping. Ea
 
 | | Total (USD) | Lines without a price |
 |---|---:|---:|
-| **One robot, all parts** | **$14,563.83** | 10 |
-| One robot, without the Thor and the arms | $3,664.83 | 10 |
+| **One robot, all parts** | **$14,648.76** | 10 |
+| One robot, without the Thor and the arms | $3,749.76 | 10 |
 | Tools, bought once | $188.53 | 4 |
 
 *Parts without a price, not in the totals:* Samsung Galaxy Tab A11, 8.7-inch, Wi-Fi (the head and the operator's tablet); M4 x 20 mm socket-head cap screw (ISO 4762); M4 heat-set insert; 6 x 2 mm disc magnet (N52 or similar); CA glue; 24 V 60 A DC/DC converter; USB cable (A1 to hub); ATM (mini) blade fuse, 5 A; ATM (mini) blade fuse, 10 A; XT30 connector pair (PRISM branch).
@@ -186,7 +187,9 @@ Prices read 2026-10-09 to 2026-12-06, in US dollars, before tax and shipping. Ea
 | ATM (mini) blade fuse, 5 A | 4 | — | — | no price yet |
 | ATM (mini) blade fuse, 10 A | 1 | — | — | no price yet |
 | XT30 connector pair (PRISM branch) | 1 | — | — | no price yet |
-| goBILDA 1205-series dual block mount (2-pack) | 1 | $6.99 | $6.99 | [servocity.com](https://www.servocity.com/1205-series-dual-block-mount-1-5-2-pack/), 2026-10-09 |
+| goBILDA 1121 low-side U-channel (17 hole; 432 mm) | 2 | $19.99 | $39.98 | [gobilda.com](https://www.gobilda.com/1121-series-low-side-u-channel-17-hole-432mm-length/), 2026-12-06 |
+| goBILDA 1121 low-side U-channel (11 hole; 288 mm) | 2 | $13.99 | $27.98 | [gobilda.com](https://www.gobilda.com/1121-series-low-side-u-channel-11-hole-288mm-length/), 2026-12-06 |
+| goRAIL nut (5 hole; 2-pack) | 4 | $5.99 | $23.96 | [gobilda.com](https://www.gobilda.com/gorail-nut-5-hole-2-pack/), 2026-12-06 |
 <!-- /BOM-AUTO:purchase:cost -->
 
 ## Tools & consumables
@@ -208,7 +211,7 @@ tool links are examples, any equivalent works.
 | M10 riv-nut | — | 2 | [buy](https://a.co/d/07JbuGAl) | Set into the rail's 14 mm holes; quantities follow the modules that use them; buy at least one pack |
 | M4 x 20 mm socket-head cap screw (ISO 4762) | — | 4 | — | Through the light box floor and the light into the inserts; snug only. Socket heads, not button heads: the light's cover leaves exactly 7 mm for a head. |
 | M4 heat-set insert | — | 4 | — | In the chest piece; about 5.6 mm hole x 8.1 mm long. Check yours against the CAD parameters. |
-| M4 x 55 mm socket-head screws | — | 2 | [buy](https://www.amazon.com/gp/product/B0DFYK39N6) | Run up through the dual blocks to receive the cradle. The 50-pack bought for the OTOS module covers these two. |
+| goRAIL nut (5 hole; 2-pack) | — | 4 | [buy](https://www.servocity.com/gorail-nut-5-hole-2-pack/) | Two per collar, one in the upright's inboard slot and one in its rear slot. The uprights have no holes of their own. |
 | M4 x 16 mm bolt with a nut or threaded insert | optional | 2 | — | One through each pocket of the face holder and the leg inside it (4.3 mm hole). A pin that stops the leg sliding out; the pocket's fit holds the mount. |
 | Camera retaining screw (size TBD) | optional | 4 | — | Through the small holes in the sleeve's side walls, two a side, to hold the camera in. Size and length to be confirmed. |
 <!-- /BOM-AUTO:purchase:fasteners -->
