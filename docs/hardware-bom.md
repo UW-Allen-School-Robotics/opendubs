@@ -53,7 +53,6 @@ part used in two places is listed once, with the quantities added.
 | [M5Stack StamPLC controller](https://www.digikey.com/en/products/detail/m5stack-technology-co-ltd/K141/26459381) | `K141` | 1 | [Right Upper Electronics Bay](build/upper-right-electronics-bay.md) | The mobile base's edge controller. Available from many sources; DigiKey (shown) stocks well for US-based teams. |
 | [M5Stack StamPLC PoE module](https://www.digikey.com/en/products/detail/m5stack-technology-co-ltd/A165/28968801) | `A165` | 1 | [Right Upper Electronics Bay](build/upper-right-electronics-bay.md) | Adds PoE Ethernet to the StamPLC — the StamPLC<->Thor transport rides this. Many sources; DigiKey stocks well for US teams. |
 | [Micro-Fit 3.0 4-pin cable (Thor DC input)](https://a.co/d/06nenwIA) | `B07Z6BJCVH` | 1 | [Mini Power Module (logic bus)](build/mini-power-module.md) | Sold as an ATX 4-pin 12 V cable — the housing fits Thor, the PIN ASSIGNMENT DOES NOT. Verify against Thor's pinout and re-pin before first power-on; do not trust wire colors. |
-| [goBILDA 1205-series dual block mount (2-pack)](https://www.servocity.com/1205-series-dual-block-mount-1-5-2-pack/) | — | 1 | [Thor Install](build/thor-install.md) | The 2-pack gives the two dual blocks that clamp the Thor cradle to the rail. |
 | [Orbbec Femto Bolt depth camera](https://store.orbbec.com/products/femto-bolt) | `100100433` | 1 | [Depth Camera Mount (Femto Bolt)](build/depth-camera.md) | Optional. A time-of-flight depth camera; an alternative to the RealSense D415. |
 | [Raspberry Pi 5, 4 GB](https://www.raspberrypi.com/products/raspberry-pi-5/) | — | 1 | [Stage Display Box](build/stage-display.md) | Optional, for shows. The box's computer. 4 GB is plenty. A Raspberry Pi 4 runs the same image and makes a good spare. |
 | [Raspberry Pi 27 W USB-C power supply](https://www.raspberrypi.com/products/27w-power-supply/) | — | 1 | [Stage Display Box](build/stage-display.md) | Optional, for shows. The official supply for the Pi 5; a weaker one shows as an under-voltage warning on the stage page. A Pi 4 takes the official 15 W one. |
@@ -77,17 +76,20 @@ The goBILDA frame parts, quantities totalled across the build.
 | 1118 Series Open goRAIL, 192 mm | `1118-0024-0192` | 4 | [ServoCity](https://www.servocity.com/1118-series-open-gorail-192mm-length/) |
 | U-channel, 17-hole, 432 mm | `1120-0017-0432` | 3 | [goBILDA](https://www.gobilda.com/1120-series-u-channel-17-hole-432mm-length/) |
 | U-channel, 25-hole, 624 mm | `1120-0025-0624` | 2 | [goBILDA](https://www.gobilda.com/1120-series-u-channel-25-hole-624mm-length/) |
-| Quad block mount | `1201-0043-0002` | 10 | [ServoCity](https://www.servocity.com/1201-series-quad-block-pattern-mount-43-2/) |
-| Spacer, 9 mm | `1522-0010-0090` | 4 | [goBILDA](https://www.gobilda.com/1522-series-8mm-id-spacer-10mm-od-9mm-length-4-pack/) |
+| goBILDA 1121 low-side U-channel (11 hole; 288 mm) | `1121-0011-0288` | 2 | [ServoCity](https://www.servocity.com/1121-series-low-side-u-channel-11-hole-288mm-length/) |
+| goBILDA 1121 low-side U-channel (17 hole; 432 mm) | `1121-0017-0432` | 2 | [ServoCity](https://www.servocity.com/1121-series-low-side-u-channel-17-hole-432mm-length/) |
+| Quad block mount | `1201-0043-0002` | 6 | [ServoCity](https://www.servocity.com/1201-series-quad-block-pattern-mount-43-2/) |
+| M4 standoff, 6 mm OD, 43 mm | `1501-0006-0430` | 4 | [ServoCity](https://www.servocity.com/1501-series-m4-x-0-7mm-standoff-6mm-od-43mm-length-4-pack/) |
 | Bearing, 6 mm ID | `1611-0514-0006` | 4 | [goBILDA](https://www.gobilda.com/1611-series-flanged-ball-bearing-6mm-id-x-14mm-od-5mm-thickness-2-pack/) |
-| Bearing, 8 mm | `1611-0514-0008` | 4 | [goBILDA](https://www.gobilda.com/1611-series-flanged-ball-bearing-8mm-id-x-14mm-od-5mm-thickness-2-pack/) |
+| Bearing, 8 mm | `1611-0514-0008` | 8 | [goBILDA](https://www.gobilda.com/1611-series-flanged-ball-bearing-8mm-id-x-14mm-od-5mm-thickness-2-pack/) |
 | Hub shaft | `2110-0608-0002` | 4 | [goBILDA](https://www.gobilda.com/shouldered-8mm-rex-hub-shaft-20mm-hub-offset/) |
-| Miter gear, 8 mm REX | `2320-4008-0024` | 8 | [goBILDA](https://www.gobilda.com/clamping-steel-miter-gear-8mm-rex-bore-24-tooth-mod-1/) |
 | Washer, 4 mm | `2801-0004-0008` | 4 | [goBILDA](https://www.gobilda.com/2801-series-zinc-plated-steel-washer-4mm-id-x-8mm-od/) |
 | Shim, 6 mm ID | `2807-0609-0250` | 4 | [goBILDA](https://www.gobilda.com/2807-series-stainless-steel-shim-6mm-id-x-9mm-od-0-25mm-thickness-12-pack/) |
-| Shim, 8 mm ID | `2807-0811-0500` | 4 | [goBILDA](https://www.gobilda.com/2807-series-stainless-steel-shim-8mm-id-x-11mm-od-0-50mm-thickness-12-pack/) |
 | Mecanum wheel, LEFT slant | `3213-3606-0003` | 2 | [goBILDA](https://www.gobilda.com/140mm-mecanum-wheel-set-70a-durometer-bearing-supported-rollers/) |
 | Mecanum wheel, RIGHT slant | `3213-3606-0003` | 2 | [goBILDA](https://www.gobilda.com/140mm-mecanum-wheel-set-70a-durometer-bearing-supported-rollers/) |
+| Timing belt, HTD 5 mm pitch, 9 mm wide, 265 mm (53 T) | `3412-0009-0265` | 4 | [ServoCity](https://www.servocity.com/3412-series-5mm-htd-pitch-timing-belt-9mm-width-265mm-pitch-length-53-tooth/) |
+| Flanged acetal belt idler, 6 mm ID × 12 mm OD | `3413-0001-0001` | 4 | [ServoCity](https://www.servocity.com/acetal-timing-belt-idler-6mm-id-x-12mm-od-12mm-width-1-1-2-pack/) |
+| Timing belt pulley, HTD 5 mm, 24 T, 8 mm REX bore | `3417-4008-0024` | 8 | [ServoCity](https://www.servocity.com/3417-series-5mm-htd-pitch-set-screw-pinion-timing-belt-pulley-8mm-rex-bore-24-tooth/) |
 | goBILDA 5303-series motor, 99.5:1, 24 mm | `5303-series (99.5:1 / 24 mm)` | 4 | [ServoCity](https://www.servocity.com/5303-series-saturn-planetary-gear-motor-99-5-1-ratio-24mm-length-8mm-rex-shaft-180-rpm-3-3-5v-encoder/) |
 <!-- /BOM-AUTO:purchase:structure -->
 
@@ -96,12 +98,12 @@ The goBILDA frame parts, quantities totalled across the build.
 What one robot costs to buy, generated from the same parts list.
 
 <!-- BOM-AUTO:purchase:cost -->
-Prices read 2026-10-09 to 2026-10-20, in US dollars, before tax and shipping. Each line is priced from the listing named beside it: the maker's or vendor's own store where it sells direct, a reseller where not. 3D-printed parts and optional parts are not included.
+Prices read 2026-10-09 to 2026-12-06, in US dollars, before tax and shipping. Each line is priced from the listing named beside it: the maker's or vendor's own store where it sells direct, a reseller where not. 3D-printed parts and optional parts are not included.
 
 | | Total (USD) | Lines without a price |
 |---|---:|---:|
-| **One robot, all parts** | **$14,583.41** | 10 |
-| One robot, without the Thor and the arms | $3,684.41 | 10 |
+| **One robot, all parts** | **$14,648.76** | 10 |
+| One robot, without the Thor and the arms | $3,749.76 | 10 |
 | Tools, bought once | $188.53 | 4 |
 
 *Parts without a price, not in the totals:* Samsung Galaxy Tab A11, 8.7-inch, Wi-Fi (the head and the operator's tablet); M4 x 20 mm socket-head cap screw (ISO 4762); M4 heat-set insert; 6 x 2 mm disc magnet (N52 or similar); CA glue; 24 V 60 A DC/DC converter; USB cable (A1 to hub); ATM (mini) blade fuse, 5 A; ATM (mini) blade fuse, 10 A; XT30 connector pair (PRISM branch).
@@ -123,16 +125,17 @@ Prices read 2026-10-09 to 2026-10-20, in US dollars, before tax and shipping. Ea
 | MikroTik hAP ac3 router | 1 | $109.00 | $109.00 | [mikrotik.com](https://mikrotik.com/product/hap_ac3), 2026-10-09 |
 | U-channel, 25-hole, 624 mm | 2 | $28.99 | $57.98 | [gobilda.com](https://www.gobilda.com/1120-series-u-channel-25-hole-624mm-length/), 2026-10-09 |
 | U-channel, 17-hole, 432 mm | 3 | $20.99 | $62.97 | [gobilda.com](https://www.gobilda.com/1120-series-u-channel-17-hole-432mm-length/), 2026-10-09 |
-| Quad block mount | 10 | $6.99 | $69.90 | [gobilda.com](https://www.gobilda.com/1201-series-quad-block-pattern-mount-43-2/), 2026-10-09 |
+| Quad block mount | 6 | $6.99 | $41.94 | [gobilda.com](https://www.gobilda.com/1201-series-quad-block-pattern-mount-43-2/), 2026-10-09 |
 | 1118 Series Open goRAIL, 192 mm | 4 | $7.79 | $31.16 | [gobilda.com](https://www.gobilda.com/1118-series-open-gorail-192mm-length/), 2026-10-09 |
 | Hub shaft | 4 | $12.99 | $51.96 | [gobilda.com](https://www.gobilda.com/shouldered-8mm-rex-hub-shaft-20mm-hub-offset/), 2026-10-09 |
 | Bearing, 6 mm ID | 2 | $3.99 | $7.98 | [gobilda.com](https://www.gobilda.com/1611-series-flanged-ball-bearing-6mm-id-x-14mm-od-5mm-thickness-2-pack/), 2026-10-09 |
-| Bearing, 8 mm | 2 | $3.99 | $7.98 | [gobilda.com](https://www.gobilda.com/1611-series-flanged-ball-bearing-8mm-id-x-14mm-od-5mm-thickness-2-pack/), 2026-10-09 |
-| Miter gear, 8 mm REX | 8 | $15.99 | $127.92 | [gobilda.com](https://www.gobilda.com/clamping-steel-miter-gear-8mm-rex-bore-24-tooth-mod-1/), 2026-10-09 |
-| Spacer, 9 mm | 1 | $4.24 | $4.24 | [gobilda.com](https://www.gobilda.com/1522-series-8mm-id-spacer-10mm-od-9mm-length-4-pack/), 2026-10-09 |
+| Bearing, 8 mm | 4 | $3.99 | $15.96 | [gobilda.com](https://www.gobilda.com/1611-series-flanged-ball-bearing-8mm-id-x-14mm-od-5mm-thickness-2-pack/), 2026-10-09 |
 | Shim, 6 mm ID | 1 | $2.49 | $2.49 | [gobilda.com](https://www.gobilda.com/2807-series-stainless-steel-shim-6mm-id-x-9mm-od-0-25mm-thickness-12-pack/), 2026-10-09 |
-| Shim, 8 mm ID | 1 | $2.69 | $2.69 | [gobilda.com](https://www.gobilda.com/2807-series-stainless-steel-shim-8mm-id-x-11mm-od-0-50mm-thickness-12-pack/), 2026-10-09 |
 | Washer, 4 mm | 1 | $1.99 | $1.99 | [gobilda.com](https://www.gobilda.com/2801-series-zinc-plated-steel-washer-4mm-id-x-8mm-od/), 2026-10-09 |
+| Timing belt, HTD 5 mm pitch, 9 mm wide, 265 mm (53 T) | 4 | $5.09 | $20.36 | [servocity.com](https://www.servocity.com/3412-series-5mm-htd-pitch-timing-belt-9mm-width-265mm-pitch-length-53-tooth/), 2026-12-06 |
+| Timing belt pulley, HTD 5 mm, 24 T, 8 mm REX bore | 8 | $12.99 | $103.92 | [servocity.com](https://www.servocity.com/3417-series-5mm-htd-pitch-set-screw-pinion-timing-belt-pulley-8mm-rex-bore-24-tooth/), 2026-12-06 |
+| Flanged acetal belt idler, 6 mm ID × 12 mm OD | 2 | $2.99 | $5.98 | [servocity.com](https://www.servocity.com/acetal-timing-belt-idler-6mm-id-x-12mm-od-12mm-width-1-1-2-pack/), 2026-12-06 |
+| M4 standoff, 6 mm OD, 43 mm | 1 | $4.99 | $4.99 | [servocity.com](https://www.servocity.com/1501-series-m4-x-0-7mm-standoff-6mm-od-43mm-length-4-pack/), 2026-12-06 |
 | goBILDA 5303-series motor, 99.5:1, 24 mm | 4 | $59.99 | $239.96 | [servocity.com](https://www.servocity.com/5303-series-saturn-planetary-gear-motor-99-5-1-ratio-24mm-length-8mm-rex-shaft-180-rpm-3-3-5v-encoder/), 2026-10-09 |
 | Mecanum wheel, LEFT slant + Mecanum wheel, RIGHT slant | 1 | $299.99 | $299.99 | [gobilda.com](https://www.gobilda.com/140mm-mecanum-wheel-set-70a-durometer-bearing-supported-rollers/), 2026-10-09 |
 | M4 x 8 mm socket-head screw (bulk) | 3 | $7.99 | $23.97 | [amazon.com](https://www.amazon.com/dp/B0CZP521J7), 2026-10-09 |
@@ -184,7 +187,9 @@ Prices read 2026-10-09 to 2026-10-20, in US dollars, before tax and shipping. Ea
 | ATM (mini) blade fuse, 5 A | 4 | — | — | no price yet |
 | ATM (mini) blade fuse, 10 A | 1 | — | — | no price yet |
 | XT30 connector pair (PRISM branch) | 1 | — | — | no price yet |
-| goBILDA 1205-series dual block mount (2-pack) | 1 | $6.99 | $6.99 | [servocity.com](https://www.servocity.com/1205-series-dual-block-mount-1-5-2-pack/), 2026-10-09 |
+| goBILDA 1121 low-side U-channel (17 hole; 432 mm) | 2 | $19.99 | $39.98 | [gobilda.com](https://www.gobilda.com/1121-series-low-side-u-channel-17-hole-432mm-length/), 2026-12-06 |
+| goBILDA 1121 low-side U-channel (11 hole; 288 mm) | 2 | $13.99 | $27.98 | [gobilda.com](https://www.gobilda.com/1121-series-low-side-u-channel-11-hole-288mm-length/), 2026-12-06 |
+| goRAIL nut (5 hole; 2-pack) | 4 | $5.99 | $23.96 | [gobilda.com](https://www.gobilda.com/gorail-nut-5-hole-2-pack/), 2026-12-06 |
 <!-- /BOM-AUTO:purchase:cost -->
 
 ## Tools & consumables
@@ -203,10 +208,10 @@ tool links are examples, any equivalent works.
 | M4 cap-head screw assortment | optional | 1 assortment | — | Some parts use cap-head M4 (installed with a 2.5 mm hex); buy an assortment |
 | M3 socket-head screw assortment | optional | 1 assortment | — | For non-goBILDA parts; not used in the base frame |
 | M4 x 55 mm socket-head screw | — | 4 | [buy](https://www.amazon.com/iExcell-Stainless-Socket-Screws-Wrench/dp/B089NGGLZQ) | Long standoff screws for the 10 mm sensor mount; confirm qty |
-| M10 riv-nut | — | 2 | [buy](https://a.co/d/07JbuGAl) | Set into the rail's 14 mm holes; rivnut install is a FOLLOW-ON base-frame step; confirm qty |
+| M10 riv-nut | — | 2 | [buy](https://a.co/d/07JbuGAl) | Set into the rail's 14 mm holes; quantities follow the modules that use them; buy at least one pack |
 | M4 x 20 mm socket-head cap screw (ISO 4762) | — | 4 | — | Through the light box floor and the light into the inserts; snug only. Socket heads, not button heads: the light's cover leaves exactly 7 mm for a head. |
 | M4 heat-set insert | — | 4 | — | In the chest piece; about 5.6 mm hole x 8.1 mm long. Check yours against the CAD parameters. |
-| M4 x 55 mm socket-head screws | — | 2 | [buy](https://www.amazon.com/gp/product/B0DFYK39N6) | Run up through the dual blocks to receive the cradle. The 50-pack bought for the OTOS module covers these two. |
+| goRAIL nut (5 hole; 2-pack) | — | 4 | [buy](https://www.servocity.com/gorail-nut-5-hole-2-pack/) | Two per collar, one in the upright's inboard slot and one in its rear slot. The uprights have no holes of their own. |
 | M4 x 16 mm bolt with a nut or threaded insert | optional | 2 | — | One through each pocket of the face holder and the leg inside it (4.3 mm hole). A pin that stops the leg sliding out; the pocket's fit holds the mount. |
 | Camera retaining screw (size TBD) | optional | 4 | — | Through the small holes in the sleeve's side walls, two a side, to hold the camera in. Size and length to be confirmed. |
 <!-- /BOM-AUTO:purchase:fasteners -->
