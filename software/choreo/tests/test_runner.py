@@ -600,7 +600,7 @@ CAL = G.load(os.path.join(HERE, "gripper_calibration_fixture.yaml"))
 
 
 def run_grips(show_text_cues, grips=CAL, results=None, flip_after=None, change=None, missing=(), late=None,
-              fail=False, fingers=None, signals_out=None):
+              fail=False, fingers=None, signals_out=None, reached=None):
     robot = R.FakeRobotState()
     sc = SimClock(robot, None if flip_after is None else 1000.0 + flip_after, change)
     log = io.StringIO()
@@ -627,6 +627,8 @@ def run_grips(show_text_cues, grips=CAL, results=None, flip_after=None, change=N
                 pending[:] = [(gid, late.pop(0))]
             else:
                 arms.goal_status[gid] = results.pop(0) if results else 4
+            if reached is not None:
+                arms.reached[gid] = reached.pop(0)
             return gid
         arms.send_grip = send_grip
     r = R.Runner(tmp.name, LIMITS, robot, log=log, clock=sc.clock, sleep=sc.sleep, start_lead=0.5,
@@ -750,14 +752,18 @@ class Told:
 
 
 told = Told()
-end, arms, lines = run_grips(WAIT, flip_after=3.5, change=grip_msg(1, 4.0), results=[4], signals_out=told)
+end, arms, lines = run_grips(WAIT, flip_after=3.5, change=grip_msg(1, 4.0), results=[4], reached=[True],
+                             signals_out=told)
 check("a signal inside the window opens the waiting hand, and once the open succeeds the dashboard is told",
       end[0] == "COMPLETED" and arms.grips == [("GRIP_R", 0.04)] and told.calls == [("spot_grip", 1)]
       and any(x.get("kind") == "signal" for x in lines), (end, arms.grips, told.calls))
 told = Told()
-end, arms, lines = run_grips(WAIT, flip_after=3.5, change=grip_msg(1, 4.0), results=[6], signals_out=told)
-check("... an open that fails is not reported as opened, so the other robot lets go by its own deadline",
-      arms.grips == [("GRIP_R", 0.04)] and told.calls == [], told.calls)
+end, arms, lines = run_grips(WAIT, flip_after=3.5, change=grip_msg(1, 4.0), results=[6], reached=[False],
+                             signals_out=told)
+end2, arms2, _ = run_grips(WAIT, flip_after=3.5, change=grip_msg(1, 4.0), results=[4], reached=[False],
+                           signals_out=told)
+check("... an open that fails, or SUCCEEDS stalled short of open, is not reported: the other robot lets go",
+      arms.grips == arms2.grips == [("GRIP_R", 0.04)] and told.calls == [], told.calls)
 held = []
 # no signal; one before the window opens; one after it closes; one in the window but past its confirm_by_s
 for flip, by in ((None, 4.0), (1.0, 4.0), (5.5, 9.0), (3.5, 2.5)):

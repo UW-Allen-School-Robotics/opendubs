@@ -877,10 +877,14 @@ class Runner:
             status = self.arms.goal_status.get(o["gid"])
             if status is None:
                 continue
-            if status != 4:
+            reached = getattr(self.arms, "reached", {}).get(o["gid"])
+            if status != 4 or reached is not True:
+                # A jaw that stalled while opening may still pinch the object, and the other robot would pull
+                # against it. A result without reached_goal counts as not opened (Arms, 2026-12-11).
                 del self._opening[slot]
-                self._log("live", slot=slot, note=f"the hand's open for {o['signal']} ended with status {status}, "
-                                                  "so the dashboard is not told it opened")
+                self._log("live", slot=slot, note=f"the hand's open for {o['signal']} ended with status {status} "
+                                                  f"and reached_goal {reached}, so the dashboard is not told "
+                                                  "it opened")
                 continue
             if self.signals_out is None:
                 del self._opening[slot]
