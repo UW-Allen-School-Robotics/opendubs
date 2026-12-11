@@ -407,8 +407,12 @@ and the generic modules. The 2CAN firmware lane owns the arm file's format (`arm
   and the board geometry lane's first real modules arrive.
 - E5. `tag_plate_50` is the 50 mm tag plate on Santa's left wrist for O Christmas Tree (owner's decision 232,
   2026-12-11). Version 1 is a stand-in. The owner's Fusion drawing replaces its boxes, tag frame and mass. The
-  plate clamps round J8's body, so it takes the `cam_mount` slot. Today the composer fills that slot only with a
-  `camera`, so the board geometry lane decides how a stack names a different module there.
+  plate clamps round J8's body, so it takes the `cam_mount` slot: the arm file says `[stack].cam = "tag_plate_50"`.
+  The composer accepts an add-on with no wires there from ElectroClaude `ba68838` on, so arm files pin that
+  commit or later. A slot holds one module, so Santa's left arm carries no wrist camera while it wears the plate.
+  The board geometry lane composed the stand-in on both arms, and it lands on the slot as a clamp round the ø57
+  body. One piece is missing: the arm interface module this lane writes for E1 offers `slots.cam_mount` with
+  `type = "dm4310_body_57"` at J8's clamp position.
 
 **The tool frames disagree, and the composer settles it.** `description/openarm/urdf/v1.urdf` puts
 `openarm_left_hand_tcp_joint` at link7 with no offset. The MJCFs (`gafro/openarm_bimanual.xml`,
