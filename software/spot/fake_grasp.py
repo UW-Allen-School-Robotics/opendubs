@@ -1,0 +1,165 @@
+"""Checks the guided grasp (grasp.py) on the fake Spot, with no robot. Runs in about 30 s:
+
+    cd software/spot
+    uv run --no-project --python 3.12 --with 'bosdyn-client==5.1.4' --with opencv-python-headless \
+        python fake_grasp.py
+
+The fake's prop sits 3.6 cm and 6 deg from where Santa's joint angles say, so the base tag alone misses;
+only the wrist tag's correction lands the jaw on the shaft. A local stand-in for the OpenDubs dashboard
+answers 503 twice, then 200, so the confirmation must be sent again until acknowledged.
+"""
+import http.server
+import json
+import sys
+import threading
+import time
+
+import numpy as np
+
+import grasp
+import spot_session
+import tags
+from bosdyn.client.math_helpers import Quat, SE3Pose
+from fake_spot import FakeSession
+from player import Playback
+
+FAILS = []
+
+
+def check(ok, what):
+    print(("ok    " if ok else "FAIL  ") + what)
+    if not ok:
+        FAILS.append(what)
+
+
+class Dashboard(http.server.BaseHTTPRequestHandler):
+    """Answers 503 to the first `refuse` POSTs, then 200; refuse=None never answers 2xx."""
+    refuse, got = 2, []
+
+    def do_POST(self):
+        Dashboard.got.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
+        bad = Dashboard.refuse is None or len(Dashboard.got) <= Dashboard.refuse
+        self.send_response(503 if bad else 200)
+        self.end_headers()
+
+    def log_message(self, *a):
+        pass
+
+
+def dashboard():
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Dashboard)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{srv.server_address[1]}/grip"
+
+
+def task(start=4.5):
+    """A grasp task as ENCORE would give it: the wrist 0.5 m out from the base tag's face, the jaw
+    across a vertical shaft, and the wrist tag 0.12 m beyond the grasp, facing Spot."""
+    face_tag = Quat.from_pitch(np.pi / 2)            # the wrist's +x into the tag (against its +z)
+    wr1_in_base = SE3Pose(0.15, 0.0, 0.5, face_tag)
+    wr1_in_wrist = SE3Pose(0.0, -0.02, 0.12, face_tag)
+    as_d = lambda p: {"xyz": [p.x, p.y, p.z], "quat": [p.rot.w, p.rot.x, p.rot.y, p.rot.z]}
+    return {"kind": "grasp", "id": "candy_cane_1", "start_s": start, "close_s": start + 3.0,
+            "confirm_by_s": start + 4.5, "end_s": start + 5.3, "base_tag": {"id": 1, "size_m": 0.146},
+            "wrist_tag": {"id": 2, "size_m": 0.05}, "wr1_in_base_tag": as_d(wr1_in_base),
+            "wr1_in_wrist_tag": as_d(wr1_in_wrist), "approach_m": 0.10}
+
+
+def still(window, start):
+    body = {"time_since_reference": 0.0, "pose": {"position": {"x": 0.0, "y": 0.0, "z": 0.0},
+                                                  "rotation": {"w": 1.0, "x": 0.0, "y": 0.0, "z": 0.0}}}
+    return [{"window": window, "part": "BODY", "show_start_s": start,
+             "points": [body, dict(body, time_since_reference=4.0)]},
+            {"window": window, "part": "GRIP", "show_start_s": start,
+             "points": [{"time_since_reference": 0.0, "open_fraction": 0.0},
+                        {"time_since_reference": 4.0, "open_fraction": 0.0}]}]
+
+
+def plan(t):
+    return {"robot": "spot", "windows": 2, "window_s": 5.0, "lead_s": 1.0, "problems": [],
+            "commands": still(0, 0.0) + still(1, 10.0), "tasks": [t]}
+
+
+def standing(log):
+    s = FakeSession("fake", log)
+    s.last_beat = time.monotonic()
+    s.release()
+    s.stand()
+    threading.Thread(target=lambda: [setattr(s, "last_beat", time.monotonic()) or time.sleep(0.1)
+                                     for _ in range(600)], daemon=True).start()
+    return s
+
+
+def run_alone(s, t, url, log):
+    """One grasp task straight away, outside a show."""
+    t0 = time.time() - t["start_s"] + 0.05
+    return grasp.Grasp(s, t, t0, log, lambda: s.released, url, "check").run()
+
+
+def main():
+    lines = []
+    log = lines.append
+
+    # 1. The detector reads a rendered 50 mm tag's position to a few millimetres out to 0.9 m.
+    K = tags.camera_matrix(900, 900, 640, 360)
+    face = Quat.from_matrix(np.array([[0, -1, 0], [-1, 0, 0], [0, 0, -1]], float))
+    worst = 0.0
+    for d, yaw, pitch in [(0.3, 0.2, 0.1), (0.6, -0.3, 0.25), (0.9, 0.0, -0.2)]:
+        truth = SE3Pose(0.03, -0.02, d, face * Quat.from_yaw(yaw) * Quat.from_pitch(pitch))
+        got, _ = tags.detect(tags.render(2, 0.05, K, truth), 2, 0.05, K)
+        worst = max(worst, 9.9 if got is None else grasp.pose_error(got, truth)[0])
+    check(worst < 0.005, f"a rendered 50 mm tag reads within 5 mm out to 0.9 m (worst {worst * 1000:.1f} mm)")
+
+    # 2. The plan's checks.
+    spot_session.GRASP["on"] = False
+    check("without --grasp" in (FakeSession.plan_refusal(plan(task())) or ""), "refused without --grasp")
+    spot_session.GRASP["on"] = True
+    check(FakeSession.plan_refusal(plan(task())) is None, "a well-formed grasp plan is accepted with --grasp")
+    bad = plan(task())
+    bad["commands"] += [dict(still(2, 6.0)[0], window=2)]
+    bad["tasks"][0]["base_tag"]["size_m"] = 0.1
+    r = FakeSession.plan_refusal(bad) or ""
+    check("inside the task" in r and "146 mm" in r, "refused: a point inside the task, and a base tag not 146 mm")
+
+    # 3. A whole show: window, grasp, window. The base tag alone would miss by 3.6 cm.
+    url = dashboard()
+    s = standing(log)
+    pb = Playback(log)
+    pb.grip_url = url
+    pb.load("grasp-check.json", plan(task()))
+    pb.arm(s)
+    pb.start(s)
+    while pb.state == "PLAYING":
+        time.sleep(0.1)
+    res = pb.tasks[0] if pb.tasks else {}
+    check(pb.state == "DONE" and res.get("result") == "holding", f"the show plays through and the grasp holds "
+          f"({pb.state}, {res.get('result')}: {res.get('why')})")
+    check(len(Dashboard.got) == 3 and Dashboard.got[-1]["confirm_by_s"] == task()["confirm_by_s"],
+          f"the confirmation was sent until acknowledged ({len(Dashboard.got)} POSTs, the third answered 200)")
+    check(all(w["on_time"] for w in s.sent) and len(s.sent) == 2,
+          f"both windows reached Spot before they started ({[w['margin_s'] for w in s.sent]} s to spare)")
+
+    # 4. Without the wrist tag Spot never reaches in: it gives up at the pre-grasp point, sending nothing.
+    Dashboard.got = []
+    s = standing(log)
+    s.WRIST_TAG_SEEN = False
+    res = run_alone(s, task(), url, log)
+    check(res["result"] == "gave up" and "wrist tag" in res["why"] and s.gripper_open == 1.0
+          and not Dashboard.got and len(s.moves) == 2,
+          f"no wrist tag: gives up, jaw open, backs away, nothing sent ({res['why']})")
+
+    # 5. OpenDubs never acknowledges: at confirm_by Spot lets go and backs away, and Santa keeps the cane.
+    Dashboard.got, Dashboard.refuse = [], None
+    s = standing(log)
+    res = run_alone(s, task(), url, log)
+    check(res["result"] == "gave up" and "acknowledge" in res["why"] and s.gripper_open == 1.0
+          and len(Dashboard.got) >= 3, f"no acknowledgement: lets go at confirm_by ({len(Dashboard.got)} POSTs)")
+
+    if FAILS:
+        print("\n".join(lines[-30:]))
+        sys.exit(f"{len(FAILS)} failed")
+    print("all passed")
+
+
+if __name__ == "__main__":
+    main()
