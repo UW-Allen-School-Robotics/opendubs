@@ -160,6 +160,70 @@ class FakeSession:
         self._vel = (vx, vy, wz, end_wall)
         return {"pose": self.pose_report()}
 
+    # The guided grasp (grasp.py). The fake builds a scene from the task: OpenDubs' base tag ahead of it,
+    # and the prop FK_ERROR away from where Santa's joint angles say it is, as a real arm's error would
+    # put it. The base tag alone then misses; only the wrist tag's correction lands the jaw on the shaft.
+    FK_ERROR = (0.03, -0.02, 0.015, 6.0)    # metres x, y, z and degrees of yaw, in the base tag's frame
+    BASE_TAG_AT = (1.1, 0.2, 0.25, 0.1)     # x, y, z (m) and yaw (rad) of the base tag in the vision frame
+    WRIST_TAG_SEEN = True                   # False: the hand camera never finds the wrist tag
+    HOLD_WITHIN = (0.008, 5.0)              # the jaw holds the shaft within this many metres and degrees
+
+    def prepare_grasp(self, task):
+        from bosdyn.client.math_helpers import Quat, SE3Pose
+        from grasp import pose
+        x, y, z, yaw = self.BASE_TAG_AT
+        # the tag stands upright, its face (+z) toward the fake Spot: +x up, +z along -yaw
+        upright = Quat.from_pitch(-math.pi / 2)
+        self._base = SE3Pose(x, y, z, Quat.from_yaw(yaw) * upright)
+        ex, ey, ez, eyaw = self.FK_ERROR
+        err = SE3Pose(ex, ey, ez, Quat.from_yaw(math.radians(eyaw)))
+        self._grasp_truth = self._base * err * pose(task["wr1_in_base_tag"])
+        self._wrist_tag = self._grasp_truth * pose(task["wr1_in_wrist_tag"]).inverse()
+        self._wr1 = None                    # the wrist's last commanded pose
+        self.jaw_holding = False
+        self.moves = []
+        self.signals = []
+
+    def base_tag(self, tag_id, max_age_s=1.0):
+        return self._base
+
+    def wrist_tag(self, tag_id, size_m):
+        if not self.WRIST_TAG_SEEN or self._wr1 is None:
+            return None, 0.0
+        d = (self._wr1.inverse() * self._wrist_tag).get_translation()
+        dist = float((d ** 2).sum() ** 0.5)
+        side = 1100 * size_m / max(dist, 1e-3)        # 1280 x 720 at about 60 deg across
+        if dist > 0.9:
+            return None, side
+        from bosdyn.client.math_helpers import Quat, SE3Pose
+        noise = SE3Pose(0.002, -0.001, 0.002, Quat.from_yaw(math.radians(0.5)))
+        return self._wrist_tag * noise, side
+
+    def move_wr1(self, points, jaw_open=None):
+        self._need_released()
+        if not self.motors:
+            raise RuntimeError("refused: motors are off")
+        self._wr1 = points[-1][1]
+        self.moves.append([(round(t, 3), p) for t, p in points])
+        if jaw_open is not None:
+            self.gripper_open = jaw_open
+            self.jaw_holding = False
+
+    def close_jaw(self):
+        from grasp import pose_error
+        m, deg = pose_error(self._wr1, self._grasp_truth) if self._wr1 is not None else (9.9, 99.0)
+        self.jaw_holding = m <= self.HOLD_WITHIN[0] and deg <= self.HOLD_WITHIN[1]
+        self.gripper_open = 0.12 if self.jaw_holding else 0.0
+        self.jaw_closes = getattr(self, "jaw_closes", 0) + 1
+        self.log(f"fake Spot closes its jaw {m * 1000:.1f} mm, {deg:.1f} deg from the shaft: "
+                 + ("holding" if self.jaw_holding else "missed"))
+
+    def open_jaw(self):
+        self.gripper_open, self.jaw_holding = 1.0, False
+
+    def grip(self):
+        return self.jaw_holding, self.gripper_open * 100
+
     def after_show(self):
         return "arm stowed (fake)"
 
