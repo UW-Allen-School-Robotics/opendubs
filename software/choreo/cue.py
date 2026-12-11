@@ -1701,7 +1701,7 @@ class Show:
 
     def _check_after(self, where, c, slot) -> list[str]:
         """`after: {signal, within_s}` on a GRIP cue: the open waits for another robot's signal (SIGNALS).
-        Only an open may wait: a close sent on another robot's word could pinch that robot's hand."""
+        Only a full open may wait: a close sent on another robot's word could pinch that robot's hand."""
         a = c.get("after")
         if not isinstance(a, dict) or set(a) - {"signal", "within_s"}:
             return [f"{where}: {slot} after must be {{signal: {'|'.join(SIGNALS)}, within_s: seconds}}"]
@@ -1712,8 +1712,10 @@ class Show:
         if not (_num(w) and 0 < float(w) <= AFTER_WINDOW_MAX_S):
             p.append(f"{where}: {slot} after.within_s must be a number in (0, {AFTER_WINDOW_MAX_S:g}]")
         frac = c.get("open")
-        if not (c.get("do") == "open" or (_num(frac) and float(frac) > 0)):
-            p.append(f"{where}: {slot} after: only an open may wait for a signal")
+        if not (c.get("do") == "open" or (_num(frac) and float(frac) >= 1.0)):
+            # A full open only: a hand that lets go of an object and then lifts off it clears the object only
+            # with its fingers fully open (Arms, 2026-12-11: the candy cane's 18 mm shaft).
+            p.append(f"{where}: {slot} after: only a full open (do: open, or open: 1) may wait for a signal")
         return p
 
     # ---- tools other than today's gripper (effectors.py) ------------------------------------------------
@@ -2579,7 +2581,7 @@ def describe(limits: dict) -> str:
     w(f"GRIP: do open|close, or open: 0..1 (0 closed, 1 open, both sides); effort (0, {GRIP_EFFORT_MAX:g}] "
       "in the gripper controller's own units")
     w(f"  after: {{signal: {'|'.join(SIGNALS)}, within_s <= {AFTER_WINDOW_MAX_S:g}}} on an open: it is sent only if "
-      "the signal arrives inside the window from the cue's time; otherwise the hand keeps holding")
+      "the signal arrives inside the window from the cue's time; otherwise the hand keeps holding. A full open only")
     w(f"HEAD: pan, tilt in {HEAD_RANGE_DEG} deg (90 = centre); an axis left out keeps its target; "
       f"turns at {HEAD_SLEW_DPS:g} deg/s per axis (warns if a move cannot finish)")
     w(f"LIFT: do up|down|stop, secs <= {LIFT_MAX_S:g}; never ack_pinch")

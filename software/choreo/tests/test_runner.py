@@ -771,8 +771,10 @@ for flip, by in ((None, 4.0), (1.0, 4.0), (5.5, 9.0), (3.5, 2.5)):
     held.append(end[0] == "COMPLETED" and arms.grips == [] and any(x.get("kind") == "signal_missed" for x in lines))
 check("no signal, an early one, a late one, or one past its confirm_by: the hand keeps holding, the show plays on",
       all(held), held)
-end, arms, lines = run_grips(["{ t: 2.0, slot: GRIP_R, do: close, after: { signal: spot_grip, within_s: 2.0 } }"])
-check("only an open may wait for a signal: a waiting close is refused", end[0] == "REFUSED" and not arms.grips, end)
+refused = [run_grips([f"{{ t: 2.0, slot: GRIP_R, {how}, after: {{ signal: spot_grip, within_s: 2.0 }} }}"])
+           for how in ("do: close", "open: 0.6")]
+check("only a full open may wait for a signal: a waiting close or a partial open is refused",
+      all(e[0] == "REFUSED" and not a.grips for e, a, _ in refused), [e for e, _, _ in refused])
 os.environ["OPENDUBS_GRIPPER_CAL"] = os.path.join(HERE, "gripper_calibration_fixture.yaml")
 palg = R.Palette(SHOWS, LIMITS, R.FakeRobotState(), R.TwinFeed(), io.StringIO(), arms=AO.FakeArms())
 check("with a calibration, Reach's GRIPPERS icon is real",
