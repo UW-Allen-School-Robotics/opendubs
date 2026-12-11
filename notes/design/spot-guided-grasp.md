@@ -24,7 +24,10 @@ the task at `start_s`:
 
 Any step that fails opens the jaw and backs the wrist away along its approach, and Santa keeps the cane.
 So does a confirmation that OpenDubs has not acknowledged by `confirm_by_s`, or Santa's hand not
-reported open by `end_s` less the retreat. The show carries on either way. A plan with tasks plays only when the player has `--grasp`, which takes the owner's word at Spot.
+reported open by `confirm_by_s` + `santa_open_s`. Santa's routine lifts its hand off the shaft after
+that, whether the hand opened or not. So Spot must have let go and backed away before the lift starts.
+The retreat takes 1.0 s: the jaw opens fully in 0.4 s, then the wrist backs away in 0.6 s, so a
+half-open jaw can't drag the shaft. The show carries on either way. A plan with tasks plays only when the player has `--grasp`, which takes the owner's word at Spot.
 
 On the fake Spot, the cane sits 3.6 cm and 6° from where Santa's joint angles put it. The base tag alone
 would miss, and the wrist tag's correction lands the jaw within 3 mm.
@@ -52,7 +55,7 @@ Times are seconds on the show's clock, as the plan's commands have them. Poses a
 - The wrist's +x points out through the jaw, and the approach runs along it.
 - The player checks the timing. From `start_s` to `close_s` needs at least 2.4 s, and from `close_s`
   to `confirm_by_s` at least 1.5 s. From `confirm_by_s` to `end_s` needs Santa's open time
-  (`santa_open_s`, 1.0 s until the bench measures it) plus the 0.8 s retreat.
+  (`santa_open_s`, 1.0 s until the bench measures it) plus the 1.0 s retreat.
 - ENCORE writes `confirm_by_s` and the end of Santa's waiting cue from the same moment in the show.
 - The base tag must be 146 mm, because Spot's detection assumes that size. The wrist tag may be any size
   from 20 to 200 mm.
@@ -74,8 +77,8 @@ Spot's player POSTs one JSON message to the OpenDubs dashboard (`/api/choreo/sig
 - Santa opens its hand only on this message, inside its waiting cue. The runner then sets `opened_seq`,
   which `GET /api/choreo/signal/spot_grip` reports.
 - Spot polls that GET every 0.1 s. It carries the cane only once `opened_seq` is at least its `seq`.
-- With no 2xx by `confirm_by_s`, or no open by `end_s` less the retreat, Spot opens its jaw and backs
-  away. Santa keeps the cane.
+- With no 2xx by `confirm_by_s`, or no open by `confirm_by_s` + `santa_open_s`, Spot opens its jaw and
+  backs away. Santa keeps the cane, and its lift starts only after Spot's retreat ends.
 - So neither robot ever pulls on the cane. One case is left: Santa opens, but Spot misses the report
   before its deadline. Then both let go, and the cane falls.
 - The dashboard counts each play's `id` once. A resend of that id gets the same `seq` with

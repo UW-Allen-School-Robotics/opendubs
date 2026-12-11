@@ -84,7 +84,7 @@ def task(start=4.5):
     wr1_in_wrist = SE3Pose(0.0, -0.02, 0.12, face_tag)
     as_d = lambda p: {"xyz": [p.x, p.y, p.z], "quat": [p.rot.w, p.rot.x, p.rot.y, p.rot.z]}
     return {"kind": "grasp", "id": "candy_cane_1", "start_s": start, "close_s": start + 3.0,
-            "confirm_by_s": start + 4.5, "end_s": start + 6.3, "base_tag": {"id": 1, "size_m": 0.146},
+            "confirm_by_s": start + 4.5, "end_s": start + 6.6, "base_tag": {"id": 1, "size_m": 0.146},
             "wrist_tag": {"id": 2, "size_m": 0.05}, "wr1_in_base_tag": as_d(wr1_in_base),
             "wr1_in_wrist_tag": as_d(wr1_in_wrist), "approach_m": 0.10}
 
@@ -168,8 +168,10 @@ def main():
     Dashboard.got, Dashboard.recorded_at, Dashboard.santa_opens, Dashboard.refuse = [], None, False, 0
     s = standing(log)
     res = run_alone(s, task(), url, log)
-    check(res["result"] == "gave up" and "open in time" in res["why"] and s.gripper_open == 1.0,
-          f"Santa never opens: Spot lets go and backs away ({res['why']})")
+    lift = task()["confirm_by_s"] + grasp.SANTA_OPEN_S
+    check(res["result"] == "gave up" and "open in time" in res["why"] and s.gripper_open == 1.0
+          and res["at_s"] <= lift + 0.15,
+          f"Santa never opens: Spot lets go at {res['at_s']:.2f} s, its deadline {lift:.2f} s")
     Dashboard.santa_opens = True
 
     # 5. A grip replayed within the dashboard's 20 s gets the earlier seq, which Santa has already opened

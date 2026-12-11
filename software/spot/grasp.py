@@ -16,7 +16,8 @@ at start_s:
 
 Any step that fails opens the jaw and backs the wrist away along its approach, and Santa keeps the prop.
 So does a confirmation that OpenDubs has not acknowledged by confirm_by_s, or Santa's hand not reported
-open by end_s less the retreat. The show carries on either
+open by confirm_by_s + santa_open_s. Santa's own routine lifts its hand off the shaft after that, open or
+not, so Spot must have let go and backed away (RETREAT_S) before the lift starts. The show carries on either
 way; only the E-Stop stops it.
 
 Poses are Spot's vision frame; tag frames are Spot's fiducial convention (tags.py). The wrist is
@@ -41,7 +42,9 @@ MIN_REACH_S = 0.8
 MAX_CORRECTION_M = 0.08         # the wrist tag may move the grasp this far from the base tag's estimate
 MAX_CORRECTION_DEG = 20.0
 FULL_POSE_SIDE_PX = 80          # a nearer wrist tag gives orientation too; a farther one gives position only
-RETREAT_S = 0.8
+JAW_OPEN_S = 0.4                # the jaw opens fully before the wrist moves, so it cannot drag the shaft
+RETREAT_MOVE_S = 0.6
+RETREAT_S = JAW_OPEN_S + RETREAT_MOVE_S
 SANTA_OPEN_S = 1.0              # Santa's hand opening (the Arms lane's budget until the bench measures it), unless the task gives santa_open_s
 JAW_HOLDING_PCT = (2.0, 40.0)   # the jaw's open percentage when closed on the shaft (measure at bench step 2)
 
@@ -167,14 +170,16 @@ class Grasp:
 
     def _give_up(self, why, wrist=None):
         """Open the jaw and back the wrist away along its approach; Santa keeps the prop."""
-        self.result.update(result="gave up", why=why)
+        self.result.update(result="gave up", why=why, at_s=round(self._now_s(), 3))
         self.log(f"grasp {self.t.get('id')}: gave up ({why}); Spot opens its jaw and backs away, Santa keeps it")
         if not self.going():
             return self.result
         try:
             self.s.open_jaw()
             if wrist is not None:
-                self.s.move_wr1([(RETREAT_S, wrist * back(self.t.get("approach_m", 0.10)))])
+                self._until(self._now_s() + JAW_OPEN_S)
+                if self.going():
+                    self.s.move_wr1([(RETREAT_MOVE_S, wrist * back(self.t.get("approach_m", 0.10)))])
         except Exception as e:
             self.log(f"grasp {self.t.get('id')}: backing away failed: {e}")
         self._until(self.t["end_s"])
@@ -241,7 +246,9 @@ class Grasp:
         if not sig.counted:
             return self._give_up(f"the dashboard answered with seq {sig.seq} but did not count this grip; "
                                  "that seq belongs to an earlier hand-off", grasp)
-        if not sig.wait_opened(self.t0 + t["end_s"] - RETREAT_S):
+        # Santa's routine lifts its hand at confirm_by_s + santa_open_s whether or not it opened, so with no
+        # report of the open by then Spot lets go and is clear before the lift (Choreography's rule).
+        if not sig.wait_opened(self.t0 + t["confirm_by_s"] + t.get("santa_open_s", SANTA_OPEN_S)):
             return self._give_up(f"OpenDubs recorded the grip (seq {sig.seq}) but did not report Santa's "
                                  "hand open in time", grasp)
         self.result.update(result="holding", why=f"jaw open {open_pct:.1f} %; Santa's hand opened (seq {sig.seq})")
