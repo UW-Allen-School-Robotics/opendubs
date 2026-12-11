@@ -11,16 +11,16 @@ let go. The two robots meet here:
          200 {"ok": true, "seq": n, "counted": bool}    the acknowledgement Spot waits for
          403 code ARM_SPOT_SIGNAL_SOURCE                not from Spot's address
          400                                            not that message
-    POST /api/choreo/signal/spot_grip/released   from this machine only (the show runner): {"seq": n}
-         after the gripper reports open, for grip n
+    POST /api/choreo/signal/spot_grip/opened     from this machine only (the show runner): {"seq": n}
+         after the gripper's open goal succeeds, for grip n
     GET  /api/choreo/signal/spot_grip
-         {"seq", "age_s", "last": the last counted message, "released_seq", "released_age_s"}
+         {"seq", "age_s", "last": the last counted message, "opened_seq" (null until the hand opens), "opened_age_s"}
 
 THIS MOVES NOTHING. It only records what each robot said. The show runner's waiting cue opens the
 gripper: it notes `seq` when its window opens and opens only on a higher one, and only while its own
-show clock is at or before that message's `confirm_by_s`. After the gripper reports open, the runner
-posts /released with that seq. Spot carries the cane away only once `released_seq` reaches the seq it
-was given. Without that, it opens its jaw and backs away, and Santa keeps the cane. No signal, a late
+show clock is at or before that message's `confirm_by_s`. When the gripper's open goal succeeds, the
+runner posts /opened with that seq. Spot carries the cane away only once `opened_seq` reaches the seq
+it was given. Without that, it opens its jaw and backs away, and Santa keeps the cane. No signal, a late
 signal, or a dashboard the runner cannot reach all end the same way: Santa keeps holding.
 
 A message counts only with `"holding": true`. Spot resends one grip until it hears back, so a message
@@ -52,7 +52,7 @@ _lock = threading.Lock()
 
 
 def _blank() -> dict:
-    return {"seq": 0, "t": None, "last": None, "key": None, "key_t": None, "released_seq": 0, "released_t": None}
+    return {"seq": 0, "t": None, "last": None, "key": None, "key_t": None, "opened_seq": None, "opened_t": None}
 
 
 _state = {name: _blank() for name in SIGNALS}
@@ -114,14 +114,14 @@ def record(name: str, msg: dict, now: float | None = None) -> tuple[int, bool]:
         return s["seq"], True
 
 
-def released(name: str, seq: int, now: float | None = None) -> bool:
+def opened(name: str, seq: int, now: float | None = None) -> bool:
     now = time.monotonic() if now is None else now
     with _lock:
         s = _state[name]
         if not 0 < seq <= s["seq"]:
             return False
-        if seq > s["released_seq"]:
-            s["released_seq"], s["released_t"] = seq, now
+        if seq > (s["opened_seq"] or 0):
+            s["opened_seq"], s["opened_t"] = seq, now
         return True
 
 
@@ -131,7 +131,7 @@ def read(name: str, now: float | None = None) -> dict:
     with _lock:
         s = _state[name]
         return {"seq": s["seq"], "age_s": age(s["t"]), "last": s["last"],
-                "released_seq": s["released_seq"], "released_age_s": age(s["released_t"])}
+                "opened_seq": s["opened_seq"], "opened_age_s": age(s["opened_t"])}
 
 
 def _unknown(name: str) -> JSONResponse:
@@ -158,22 +158,22 @@ async def post_signal(name: str, request: Request):
     return JSONResponse({"ok": True, "seq": seq, "counted": counted})
 
 
-@router.post("/api/choreo/signal/{name}/released")
-async def post_released(name: str, request: Request):
+@router.post("/api/choreo/signal/{name}/opened")
+async def post_opened(name: str, request: Request):
     if name not in SIGNALS:
         return _unknown(name)
     ip = _ip(request.client.host if request.client else None)
     if ip is None or not ip.is_loopback:
-        return JSONResponse({"ok": False, "error": "only the show runner on this machine reports a release"},
+        return JSONResponse({"ok": False, "error": "only the show runner on this machine reports that the hand opened"},
                             status_code=403)
     try:
         seq = int((await request.json()).get("seq"))
     except (ValueError, TypeError, AttributeError):
         return JSONResponse({"ok": False, "error": 'send {"seq": n}, the grip the gripper opened for'},
                             status_code=400)
-    if not released(name, seq):
-        return JSONResponse({"ok": False, "error": f"no grip {seq} to release"}, status_code=409)
-    return JSONResponse({"ok": True, "released_seq": read(name)["released_seq"]})
+    if not opened(name, seq):
+        return JSONResponse({"ok": False, "error": f"no grip {seq} to open for"}, status_code=409)
+    return JSONResponse({"ok": True, "opened_seq": read(name)["opened_seq"]})
 
 
 @router.get("/api/choreo/signal/{name}")

@@ -1,5 +1,5 @@
 """Spot's grip signal opens Santa's hand, so only Spot's address may send it, only a grip that holds
-the cane counts, and Spot's resends of one grip count once. Only this machine reports the release."""
+the cane counts, and Spot's resends of one grip count once. Only this machine reports that the hand opened."""
 import os
 import sys
 
@@ -36,14 +36,14 @@ def test_only_spots_holding_grip_counts_once(monkeypatch):
     assert spot.post(URL, json=_grip()).json() == {"ok": True, "seq": 1, "counted": True}
     assert spot.post(URL, json=_grip(show_s=85.41)).json() == {"ok": True, "seq": 1, "counted": False}
     got = spot.get(URL).json()
-    assert got["seq"] == 1 and got["last"]["confirm_by_s"] == 86.3 and got["released_seq"] == 0
+    assert got["seq"] == 1 and got["last"]["confirm_by_s"] == 86.3 and got["opened_seq"] is None
 
 
-def test_only_this_machine_reports_the_release(monkeypatch):
+def test_only_this_machine_reports_the_hand_opened(monkeypatch):
     spot_signal._state["spot_grip"] = spot_signal._blank()
     _client("10.42.2.30", monkeypatch).post(URL, json=_grip())
-    assert _client("10.42.2.30", monkeypatch).post(URL + "/released", json={"seq": 1}).status_code == 403
+    assert _client("10.42.2.30", monkeypatch).post(URL + "/opened", json={"seq": 1}).status_code == 403
     runner = _client("127.0.0.1", monkeypatch)
-    assert runner.post(URL + "/released", json={"seq": 2}).status_code == 409     # no such grip yet
-    assert runner.post(URL + "/released", json={"seq": 1}).json() == {"ok": True, "released_seq": 1}
-    assert runner.get(URL).json()["released_seq"] == 1
+    assert runner.post(URL + "/opened", json={"seq": 2}).status_code == 409     # no such grip yet
+    assert runner.post(URL + "/opened", json={"seq": 1}).json() == {"ok": True, "opened_seq": 1}
+    assert runner.get(URL).json()["opened_seq"] == 1

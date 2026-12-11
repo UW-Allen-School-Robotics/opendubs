@@ -431,12 +431,13 @@ and `hand_tcp` (link7 plus 186 mm) as separate frames, and E3 replaces all three
 - S1a. The Choreography lane's waiting cue notes `seq` when its window opens at bar 56, so a grip sent before
   then does not count. The cue opens the hand on a higher `seq` while its show clock is at or before the
   message's `confirm_by_s`, which the show file sets for both robots.
-- S1b. **Closing handshake.** A 2xx only says the dashboard heard Spot. After the gripper reports open, the
-  runner POSTs `/released` with that `seq`, and the GET's `released_seq` reaches it. Spot carries the cane away
+- S1b. **Closing handshake.** A 2xx only says the dashboard heard Spot. When the gripper's open goal succeeds,
+  the runner POSTs `/opened` with that `seq`, and the GET's `opened_seq` reaches it. Spot carries the cane away
   only then. Otherwise it opens its jaw and backs away, and Santa keeps the cane. So the two robots never pull on
   the cane together, and a dashboard restart in the window can only keep the hand closed.
 - S2. **The cane's grip.** Before the first bench session, this lane checks that the gripper's 5.0 effort holds
-  the 18 mm shaft against Spot's pull. The first bench step moves Santa's arm, so it needs the owner's word in
+  the 18 mm shaft against Spot's pull, and measures how long the open goal takes to succeed from holding the
+  shaft. ENCORE sets the gap from `confirm_by_s` to `end_s` from that figure; until then it uses 1.0 s. The first bench step moves Santa's arm, so it needs the owner's word in
   this lane's chat.
 
 ## Stub register
