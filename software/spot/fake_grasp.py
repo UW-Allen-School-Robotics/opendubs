@@ -38,7 +38,7 @@ class Dashboard(http.server.BaseHTTPRequestHandler):
     503 to the first `refuse` sends, then 200 with the seq (refuse=None: never 2xx). GET reports
     opened_seq once Santa's hand has opened, OPEN_S after the 200 (santa_opens=False: never)."""
     refuse, got, santa_opens, OPEN_S = 2, [], True, 0.4
-    seq, recorded_at = 0, None
+    seq, recorded_at, echo_id = 0, None, False
 
     def _json(self, code, body):
         data = json.dumps(body).encode()
@@ -56,7 +56,10 @@ class Dashboard(http.server.BaseHTTPRequestHandler):
         if counted:
             Dashboard.seq += 1
             Dashboard.recorded_at = time.time()
-        self._json(200, {"ok": True, "seq": Dashboard.seq, "counted": counted})
+        ans = {"ok": True, "seq": Dashboard.seq, "counted": counted}
+        if Dashboard.echo_id:
+            ans["id"] = Dashboard.got[-1]["id"]
+        self._json(200, ans)
 
     def do_GET(self):
         opened = (Dashboard.santa_opens and Dashboard.recorded_at is not None
@@ -178,7 +181,17 @@ def main():
     check(res["result"] == "gave up" and "earlier hand-off" in res["why"] and s.gripper_open == 1.0,
           f"a seq left from an earlier hand-off: Spot lets go ({res['why']})")
 
-    # 6. Without the wrist tag Spot never reaches in: it gives up at the pre-grasp point, sending nothing.
+    # 6. The counted answer was lost: a resend gets "counted": false with this play's own id echoed back,
+    # so its seq is this play's, and Spot carries on.
+    Dashboard.got, Dashboard.refuse, Dashboard.echo_id = [], 0, True
+    Dashboard.seq += 1
+    Dashboard.recorded_at = time.time()                 # counted already; its answer never reached Spot
+    s = standing(log)
+    res = run_alone(s, task(), url, log)
+    check(res["result"] == "holding", f"a lost counted answer: the echoed id still holds ({res['why']})")
+    Dashboard.echo_id = False
+
+    # 7. Without the wrist tag Spot never reaches in: it gives up at the pre-grasp point, sending nothing.
     Dashboard.got = []
     s = standing(log)
     s.WRIST_TAG_SEEN = False
@@ -187,7 +200,7 @@ def main():
           and not Dashboard.got and len(s.moves) == 2,
           f"no wrist tag: gives up, jaw open, backs away, nothing sent ({res['why']})")
 
-    # 7. OpenDubs never acknowledges: at confirm_by Spot lets go and backs away, and Santa keeps the cane.
+    # 8. OpenDubs never acknowledges: at confirm_by Spot lets go and backs away, and Santa keeps the cane.
     Dashboard.got, Dashboard.recorded_at, Dashboard.refuse = [], None, None
     s = standing(log)
     res = run_alone(s, task(), url, log)

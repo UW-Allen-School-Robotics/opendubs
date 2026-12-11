@@ -9,9 +9,10 @@ carries the cane away only once the dashboard's GET reports Santa's hand open fo
 (opened_seq). With no 2xx by confirm_by_s, or no open by end_s less the retreat, Spot opens its jaw and
 backs away, and Santa keeps the cane. So neither robot ever pulls on it.
 
-The dashboard counts one message per show and task within 20 s and answers a repeat with the earlier
-seq and "counted": false. Spot carries the cane only after a counted answer, so a seq left from an
-earlier hand-off (a bench plan replayed at once) can never pass for this one. The case left: Santa opens but
+The dashboard counts each play's "id" once. A resend of that id gets the same seq with "counted":
+false and the id echoed back. Spot takes the seq only from an answer that counted its message or echoes
+its own id, so a seq left from an earlier hand-off can never pass for this one, whatever the
+dashboard's version. The case left: Santa opens but
 Spot misses the report before its deadline, so both let go and the cane falls.
 
 The dashboard's endpoint is POST /api/choreo/signal/spot_grip (the Arms lane's spot_signal.py). It
@@ -103,7 +104,10 @@ class GripSignal:
                             ans = json.loads(r.read() or b"{}")
                         except ValueError:
                             ans = {}
-                        self.seq, self.counted = ans.get("seq"), ans.get("counted") is True
+                        # this play's seq: counted now, or counted earlier for this same id (the
+                        # dashboard echoes it), when the counted answer itself was lost
+                        self.seq = ans.get("seq")
+                        self.counted = ans.get("counted") is True or ans.get("id") == body.get("id")
                         self.acked.set()
                         self.log(f"OpenDubs acknowledged the grip ({body['task']}) after {self.tries} tries")
                         return
