@@ -437,9 +437,15 @@ and `hand_tcp` (link7 plus 186 mm) as separate frames, and E3 replaces all three
   only then. Otherwise it opens its jaw and backs away, and Santa keeps the cane. So the two robots never pull on
   the cane together, and a dashboard restart in the window can only keep the hand closed.
 - S2. **The cane's grip.** Before the first bench session, this lane checks that the gripper's 5.0 effort holds
-  the 18 mm shaft against Spot's pull, and measures how long the open goal takes to succeed from holding the
-  shaft. ENCORE sets the gap from `confirm_by_s` to `end_s` from that figure; until then it uses 1.0 s. The first bench step moves Santa's arm, so it needs the owner's word in
-  this lane's chat.
+  the 18 mm shaft against Spot's pull. It also measures how long the open goal takes to succeed from holding the
+  shaft. ENCORE sets the gap from `confirm_by_s` to `end_s` from that figure, and uses 1.0 s until then. The
+  first bench step moves Santa's arm, so it needs the owner's word in this lane's chat.
+- S3. **The lift-off.** Santa lets go by opening and then backing 69 mm out along its approach, from ENCORE's
+  HAND pose to LIFT_OFF. The open fingers still surround the shaft until that lift ends. Both poses sit inside
+  the left arm's limits with the 5 degree margin, and the hand turns 6.6 degrees between them (forward
+  kinematics on `description/openarm/urdf/v1.urdf`, hand_tcp at link7 plus 186 mm). A joint-linear move between
+  the two poses strays up to 14 mm along the finger axis. Fully open fingers (44 mm of travel each, from the URDF) leave about 35 mm on each side of
+  the 18 mm shaft, so the lift needs a full open (`do: open`) first.
 
 ## Stub register
 
