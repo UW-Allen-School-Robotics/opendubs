@@ -728,6 +728,22 @@ end, arms, lines = run_grips(["{ t: 1.0, slot: GRIP_R, do: open }", "{ t: 6.0, s
                              flip_after=3.0, change={"deadman": False})
 check("releasing the deadman cancels the gripper goals too, even in a run that moved no arm — they hold",
       end[0] == "ABORTED" and arms.cancelled == 1 and arms.grips == [("GRIP_R", 0.04)], (end, arms.cancelled, arms.grips))
+
+# Spot's grip signal (owner's decision 231): the hand opens only on a signal inside the cue's window.
+# This sim's show clock starts 0.52 s after the SimClock's, so flip_after 3.5 is show time 2.98.
+WAIT = ["{ t: 2.0, slot: GRIP_R, do: open, after: { signal: spot_grip, within_s: 2.0 } }",
+        "{ t: 8.0, slot: ARM_R, pose: rest }"]
+end, arms, lines = run_grips(WAIT, flip_after=3.5, change={"signals": {"spot_grip": 1}})
+check("a signal inside the window opens the waiting hand",
+      end[0] == "COMPLETED" and arms.grips == [("GRIP_R", 0.04)]
+      and any(x.get("kind") == "signal" for x in lines), (end, arms.grips))
+held = []
+for flip in (None, 1.0, 5.5):           # no signal, one before the window opens, one after it closes
+    end, arms, lines = run_grips(WAIT, flip_after=flip, change={"signals": {"spot_grip": 1}})
+    held.append(end[0] == "COMPLETED" and arms.grips == [] and any(x.get("kind") == "signal_missed" for x in lines))
+check("no signal, an early one or a late one: the hand keeps holding and the show plays on", all(held), held)
+end, arms, lines = run_grips(["{ t: 2.0, slot: GRIP_R, do: close, after: { signal: spot_grip, within_s: 2.0 } }"])
+check("only an open may wait for a signal: a waiting close is refused", end[0] == "REFUSED" and not arms.grips, end)
 os.environ["OPENDUBS_GRIPPER_CAL"] = os.path.join(HERE, "gripper_calibration_fixture.yaml")
 palg = R.Palette(SHOWS, LIMITS, R.FakeRobotState(), R.TwinFeed(), io.StringIO(), arms=AO.FakeArms())
 check("with a calibration, Reach's GRIPPERS icon is real",

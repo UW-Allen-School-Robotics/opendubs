@@ -168,7 +168,7 @@ class FakeRobotState:
         self.lock = threading.Lock()
         self.s = {"ch5": "AUTO", "deadman": True, "estop": False, "arms": "active",
                   "head": True, "fault": None, "arm_pose": {"ARM_L": {}, "ARM_R": {}},
-                  "mast_operator_seq": 0}
+                  "mast_operator_seq": 0, "signals": {"spot_grip": 0}}
         self.s.update(kw)
 
     def read(self) -> dict:
@@ -754,6 +754,9 @@ class Runner:
         self._grip_closes = {}                    # slot -> ids of the close goals sent this run
         self._grip_watch = {}                     # slot -> (when to read it, the closed position sent)
         self._said_no_finger = set()
+        # GRIP cues waiting for another robot's signal (cue.SIGNALS): slot -> the signal, its count when the
+        # window opened, the show time the window closes, the cue and its own time
+        self._waits = {}
         self.sent: list = []                      # (show time, slot, cue) as dispatched
         self.stop_requested = False
 
@@ -814,6 +817,40 @@ class Runner:
             self.grips = None
             self._log("live_error", error=f"grip {side}: {type(e).__name__}: {e} — no more gripper cues "
                                           "are sent this run")
+
+    def _signal_count(self, name):
+        """The dashboard's count of one signal (backend/spot_signal.py), or None when it reports none."""
+        seq = (self._state.get("signals") or {}).get(name)
+        return seq if isinstance(seq, int) and not isinstance(seq, bool) else None
+
+    def _wait_open(self, slot, c, t):
+        """A GRIP cue with `after:` opens only if the signal's count rises before its window closes. The
+        count is noted now, as the window opens, so a signal sent earlier doesn't count (decision 231)."""
+        a = c["after"]
+        base = self._signal_count(a["signal"])
+        until = t + float(a["within_s"])
+        if base is None:
+            self._log("signal_wait", slot=slot, signal=a["signal"], show_t=round(t, 3),
+                      note=f"the dashboard reports no {a['signal']} count, so the hand keeps holding")
+            return
+        self._waits[slot] = {"signal": a["signal"], "base": base, "until": until, "cue": c, "t": t}
+        self._log("signal_wait", slot=slot, signal=a["signal"], seq=base, show_t=round(t, 3),
+                  until_t=round(until, 3))
+
+    def _signal_waits(self, t):
+        """Each tick: open a waiting hand whose signal has arrived, or let a closed window go, holding."""
+        for slot, w in list(self._waits.items()):
+            seq = self._signal_count(w["signal"])
+            if seq is not None and seq > w["base"] and t <= w["until"]:
+                del self._waits[slot]
+                self._log("signal", slot=slot, signal=w["signal"], seq=seq, show_t=round(t, 3),
+                          waited_s=round(t - w["t"], 3))
+                if self.grips is not None:
+                    self._grip(slot, w["cue"], t)
+            elif t > w["until"]:
+                del self._waits[slot]
+                self._log("signal_missed", slot=slot, signal=w["signal"], show_t=round(t, 3),
+                          note=f"no {w['signal']} by show time {w['until']:.2f} s, so the hand keeps holding")
 
     def _grip_contact_checks(self, t):
         """After each close has settled: did the fingers stop short of closed? (see GRIP_CONTACT_M)"""
@@ -1394,7 +1431,10 @@ class Runner:
             while i < len(events) and events[i][0] <= t:
                 self.sent.append(events[i])
                 self._log("cue", show_t=round(events[i][0], 3), slot=events[i][1], cue=events[i][2])
-                if self.grips is not None and events[i][1] in arm_output.GRIP_SIDES:
+                if events[i][1] in arm_output.GRIP_SIDES and isinstance(events[i][2].get("after"), dict):
+                    self._wait_open(events[i][1], events[i][2], events[i][0])
+                elif self.grips is not None and events[i][1] in arm_output.GRIP_SIDES:
+                    self._waits.pop(events[i][1], None)       # a newer cue on that hand ends its wait
                     self._grip(events[i][1], events[i][2], events[i][0])
                 elif self.lift is not None and events[i][1] == "LIFT":
                     self.lift.cue(events[i][2], self.clock(), events[i][0])
@@ -1404,6 +1444,8 @@ class Runner:
             for out in (self.lift, self.light):
                 if out is not None:
                     out.tick(self.clock(), self._state.get("mast_operator_seq"))
+            if self._waits:
+                self._signal_waits(t)
             if self.grips is not None and self._grip_watch:
                 self._grip_contact_checks(t)
             self.feed.playhead(t, True, RUNNING)
