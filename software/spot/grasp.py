@@ -231,7 +231,8 @@ class Grasp:
 
         sig = grip_signal.GripSignal(self.grip_url, self.log)
         deadline = self.t0 + t["confirm_by_s"]
-        sig.send(grip_signal.message(tid, self.show, self._now_s(), t["confirm_by_s"], open_pct), deadline)
+        sig.send(grip_signal.message(f"{tid}@{self.t0:.3f}", tid, self.show, self._now_s(), t["confirm_by_s"],
+                                     open_pct), deadline)
         if not sig.wait(deadline):
             return self._give_up("OpenDubs did not acknowledge the grip in time", grasp)
         self.result.update(result="holding", why=f"jaw open {open_pct:.1f} %, acknowledged")

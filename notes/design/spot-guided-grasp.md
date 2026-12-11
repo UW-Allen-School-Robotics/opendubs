@@ -60,11 +60,11 @@ Times are seconds on the show's clock, as the plan's commands have them. Poses a
 
 ## The grip confirmation (decision 231)
 
-Spot's player POSTs one JSON message to the OpenDubs dashboard and sends it again every 0.1 s until a
+Spot's player POSTs one JSON message to the OpenDubs dashboard (`/api/choreo/signal/spot_grip`) and sends it again every 0.1 s until a
 2xx answer:
 
 ```json
-{"from": "spot", "event": "grip", "task": "candy_cane_1", "show": "...", "holding": true,
+{"id": "candy_cane_1@1765480000.123", "from": "spot", "event": "grip", "task": "candy_cane_1", "show": "...", "holding": true,
  "show_s": 85.31, "confirm_by_s": 86.3, "jaw_open_pct": 12.0}
 ```
 

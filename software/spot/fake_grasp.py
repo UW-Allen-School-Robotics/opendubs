@@ -134,7 +134,8 @@ def main():
     res = pb.tasks[0] if pb.tasks else {}
     check(pb.state == "DONE" and res.get("result") == "holding", f"the show plays through and the grasp holds "
           f"({pb.state}, {res.get('result')}: {res.get('why')})")
-    check(len(Dashboard.got) == 3 and Dashboard.got[-1]["confirm_by_s"] == task()["confirm_by_s"],
+    check(len(Dashboard.got) == 3 and len({m["id"] for m in Dashboard.got}) == 1
+          and Dashboard.got[-1]["confirm_by_s"] == task()["confirm_by_s"],
           f"the confirmation was sent until acknowledged ({len(Dashboard.got)} POSTs, the third answered 200)")
     check(all(w["on_time"] for w in s.sent) and len(s.sent) == 2,
           f"both windows reached Spot before they started ({[w['margin_s'] for w in s.sent]} s to spare)")

@@ -10,6 +10,9 @@ cane. Santa ignores a confirmation that reaches it after confirm_by_s. So the tw
 together. The one case left is a message that arrives in time with its answer lost: Santa opens, Spot
 opens too, and the cane falls.
 
+The dashboard's endpoint is POST /api/choreo/signal/spot_grip (the Arms lane's spot_signal.py). It
+answers 200 to Spot's address only, and counts resends that carry the same "id" once.
+
 The dashboard's URL is a per-robot value, so it is not in the repo: --grip-url, else the file
 ~/.opendubs-spot/grip-url on the Orin. With neither, the player logs the confirmation, sends nothing,
 and treats it as unacknowledged.
@@ -34,9 +37,10 @@ def configured_url(flag=None):
         return None
 
 
-def message(task_id, show, show_s, confirm_by_s, jaw_open_pct):
-    """show_s and confirm_by_s are on the show's clock, in seconds from its start, as the plan has them."""
-    return {"from": "spot", "event": "grip", "task": task_id, "show": show, "holding": True,
+def message(hand_off_id, task_id, show, show_s, confirm_by_s, jaw_open_pct):
+    """show_s and confirm_by_s are on the show's clock, in seconds from its start, as the plan has them.
+    hand_off_id is the same in every resend of one hand-off, so the dashboard counts it once."""
+    return {"id": hand_off_id, "from": "spot", "event": "grip", "task": task_id, "show": show, "holding": True,
             "show_s": round(show_s, 3), "confirm_by_s": round(confirm_by_s, 3),
             "jaw_open_pct": round(jaw_open_pct, 1)}
 
