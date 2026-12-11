@@ -397,3 +397,19 @@ entries:
       - Check the **ROSBRIDGE** badge at the top of the page. DOWN means the page lost its data connection.
       - Reload the tablet's page.
     see: [arm-dashboard.md#arm-joint-data-missing]
+
+  # ---- shows: signals from another robot -----------------------------------------------------
+  - code: ARM_SPOT_SIGNAL_SOURCE
+    title: The dashboard refused a grip signal that did not come from Spot
+    symptom: show-wont-start
+    rank: 60
+    seen_on: [log]
+    means: >
+      In O Christmas Tree, Santa opens the left gripper and lets go of the candy cane only after
+      Spot reports that it holds the cane. Spot's player sends that report to the dashboard, and the
+      dashboard accepts it only from the addresses in OPENDUBS_SPOT_ADDR, in
+      /etc/opendubs/robot.env on the robot. It refused this report, so Santa kept holding the cane.
+    do:
+      - "Read the address in the refusal: it is where the Thor saw the request come from."
+      - If that address is Spot's, add it to OPENDUBS_SPOT_ADDR and restart the dashboard while the arms are idle.
+      - If OPENDUBS_SPOT_ADDR already holds Spot's address, a router between Spot and the Thor rewrites it. Ask the Network lane to route Spot's address unchanged.

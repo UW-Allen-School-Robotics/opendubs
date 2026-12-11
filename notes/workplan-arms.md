@@ -390,6 +390,44 @@ So it is not the board, the firmware or the bit-rate setting. It is the left J1 
 
 So J2 was a victim, not a second fault. **Fix:** replace the left J1 DM8009. Until then the left arm cannot run, because a joint is never excluded (`arm-degraded-mode.md`). | open | 0.26 |
 
+## Phase E — end-effector configurations (DECIDE 46, 2026-11-20)
+
+The end-effector configurator composes each arm's wrist from modules. It writes the arm's URDF macro, MJCF body
+tree, payload, parts list and hashes. The ElectroClaude board geometry lane owns the composer, the `[stack]` table
+and the generic modules. The 2CAN firmware lane owns the arm file's format (`arm-can-node`,
+`docs/arm-description.md`). This lane owns the OpenDubs side:
+
+- E1. One arm file per arm sits under `robots/<robot>/`, beside `robot.yaml`, for example
+  `robots/opendubs2/openarm-v1-left.toml` (owner's decision 61y, 2026-11-20).
+- E2. OpenDubs' own modules sit under `hardware/end-effector/modules/`: the calibration paddle and the tag plate
+  (E5). An arm file names this folder as `opendubs:hardware/end-effector/modules`.
+- E3. This lane takes the composer's outputs into `description/`, the twin and the payload limit, with the
+  input-hash check.
+- E4. Phase 1 (OpenArm V1 1A, 1B and 1C, with and without the paddle) starts when the owner's Fusion STEP exports
+  and the board geometry lane's first real modules arrive.
+- E5. `tag_plate_50` is the 50 mm tag plate on Santa's left wrist for O Christmas Tree (owner's decision 232,
+  2026-12-11). Version 1 is a stand-in. The owner's Fusion drawing replaces its boxes, tag frame and mass. The
+  plate clamps round J8's body, so it takes the `cam_mount` slot. Today the composer fills that slot only with a
+  `camera`, so the board geometry lane decides how a stack names a different module there.
+
+**The tool frames disagree, and the composer settles it.** `description/openarm/urdf/v1.urdf` puts
+`openarm_left_hand_tcp_joint` at link7 with no offset. The MJCFs (`gafro/openarm_bimanual.xml`,
+`mjcf/openarm_bimanual_decorated.xml`) put `hand_tcp` 0.08 m out in the hand body, about 180 mm from link7.
+`software/choreo/tcp.py` uses 186 mm (`TCP_EXT_M`). Nobody changes these by hand. The composer writes `tool_point`
+and `hand_tcp` (link7 plus 186 mm) as separate frames, and E3 replaces all three.
+
+## Phase S — shows with another robot
+
+- S1. **Spot's grip signal** (owner's decision 231, 2026-12-11). In O Christmas Tree, Santa's left gripper holds
+  the candy cane and opens only after Spot reports that it has the cane. Spot's player POSTs
+  `/api/choreo/signal/spot_grip` to the dashboard and resends until it gets a 200. `backend/spot_signal.py`
+  accepts the signal only from `OPENDUBS_SPOT_ADDR` (in `/etc/opendubs/robot.env`) and records it. It moves
+  nothing. The Choreography lane's waiting cue reads `seq` back, inside bars 56 to 57 only. With no signal, Santa
+  keeps the cane. The Network lane routes Spot's address to the Thor unchanged.
+- S2. **The cane's grip.** Before the first bench session, this lane checks that the gripper's 5.0 effort holds
+  the 18 mm shaft against Spot's pull. The first bench step moves Santa's arm, so it needs the owner's word in
+  this lane's chat.
+
 ## Stub register
 
 Everything that pretends, so nothing is forgotten at robot time.
@@ -402,6 +440,8 @@ Everything that pretends, so nothing is forgotten at robot time.
 | "° from stow" measured from zero | `frontend/teleop.js` | 4.3 |
 | Teach's fake joint source | choreography composer | choreography 6.3, after 0.4 |
 | `ssik` prebuilt pinned for v2 | `feat/openarm-integration`, sibling checkout | 5.1 |
+| The tag plate's boxes, tag frame and mass | `hardware/end-effector/modules/tag_plate_50` | the owner's Fusion drawing (E5) |
+| Spot's grip signal has no reader | `backend/spot_signal.py` | Choreography's waiting cue (S1) |
 
 ## Parked
 

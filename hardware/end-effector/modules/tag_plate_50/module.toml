@@ -1,0 +1,34 @@
+# The 50 mm tag plate on Santa's left wrist (owner's decision 232, 2026-12-11). In O Christmas Tree, Spot finds
+# the candy cane in Santa's hand by this tag, then takes the cane. A split clamp round J8's DM4310 body holds a flat
+# plate, and the plate carries one 50 mm fiducial tag facing out from the wrist.
+#
+# STAND-IN. The owner draws the plate in Fusion. Until that STEP arrives, the boxes, the tag frame and the mass below
+# are this lane's placeholders, and each says so. The module's id, its input interface and the meaning of its
+# `tag` frame stay fixed, so programs can use the tag frame now and get the real pose when the CAD lands.
+#
+# Format: electroclaude geometry/schemas/module.schema.json. Frame rule: the origin is the clamp's input frame on
+# the motor's axis, z along the axis towards the gripper, x towards the motor's cable exit (interfaces.toml,
+# dm4310_body_57). Units: mm, kg, degrees.
+
+id = "tag_plate_50"
+kind = "addon"
+title = "Tag plate, 50 mm tag, clamped round J8 (Santa's left wrist)"
+version = 1
+authored_side = "left"
+source = { standin = true, from = "stand-in boxes; the owner's Fusion drawing replaces them (decision 232)" }
+interfaces.in = { type = "dm4310_body_57" }
+frames.tag = { xyz = [45, 0, 0], rpy = [0, 90, 0], means = "the tag's centre, z out of its printed face, x along the tag's top edge", source = "stand-in: the plate's outer face 45 mm from J8's axis, facing the cable exit" }
+mass = { kg = 0.06, com = [12, 0, 0], inertia = [40, 40, 50, 0, 0, 0], source = "stand-in: a printed ø57 clamp and a 60 × 60 × 3 mm plate, about 60 g" }
+collision = [
+  { box = { size = [79, 79, 35], at = { xyz = [0, 0, 0] } } },
+  { box = { size = [3, 60, 60], at = { xyz = [43.5, 0, 0] } } },
+]
+mirror = { rule = "same" }
+
+[[bom]]
+part = "tag-plate-50-print"
+qty = 1
+
+[[bom]]
+part = "fiducial-tag-50mm-print"
+qty = 1
