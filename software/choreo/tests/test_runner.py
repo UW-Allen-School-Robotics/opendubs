@@ -600,7 +600,7 @@ CAL = G.load(os.path.join(HERE, "gripper_calibration_fixture.yaml"))
 
 
 def run_grips(show_text_cues, grips=CAL, results=None, flip_after=None, change=None, missing=(), late=None,
-              fail=False, fingers=None):
+              fail=False, fingers=None, signals_out=None):
     robot = R.FakeRobotState()
     sc = SimClock(robot, None if flip_after is None else 1000.0 + flip_after, change)
     log = io.StringIO()
@@ -630,7 +630,7 @@ def run_grips(show_text_cues, grips=CAL, results=None, flip_after=None, change=N
             return gid
         arms.send_grip = send_grip
     r = R.Runner(tmp.name, LIMITS, robot, log=log, clock=sc.clock, sleep=sc.sleep, start_lead=0.5,
-                 arms=arms, live=True, grips=grips)
+                 arms=arms, live=True, grips=grips, signals_out=signals_out)
     end = r.run()
     return end, arms, [json.loads(x) for x in log.getvalue().splitlines()]
 
@@ -729,19 +729,42 @@ end, arms, lines = run_grips(["{ t: 1.0, slot: GRIP_R, do: open }", "{ t: 6.0, s
 check("releasing the deadman cancels the gripper goals too, even in a run that moved no arm — they hold",
       end[0] == "ABORTED" and arms.cancelled == 1 and arms.grips == [("GRIP_R", 0.04)], (end, arms.cancelled, arms.grips))
 
-# Spot's grip signal (owner's decision 231): the hand opens only on a signal inside the cue's window.
-# This sim's show clock starts 0.52 s after the SimClock's, so flip_after 3.5 is show time 2.98.
+# Spot's grip signal (owner's decision 231): the hand opens only on a signal inside the cue's window, and by
+# the message's own confirm_by_s. This sim's show clock starts 0.52 s after the SimClock's, so flip_after 3.5
+# is show time 2.98.
 WAIT = ["{ t: 2.0, slot: GRIP_R, do: open, after: { signal: spot_grip, within_s: 2.0 } }",
         "{ t: 8.0, slot: ARM_R, pose: rest }"]
-end, arms, lines = run_grips(WAIT, flip_after=3.5, change={"signals": {"spot_grip": 1}})
-check("a signal inside the window opens the waiting hand",
-      end[0] == "COMPLETED" and arms.grips == [("GRIP_R", 0.04)]
-      and any(x.get("kind") == "signal" for x in lines), (end, arms.grips))
+
+
+def grip_msg(seq, by):
+    return {"signals": {"spot_grip": {"seq": seq, "confirm_by_s": by}}}
+
+
+class Told:
+    """The dashboard as the runner tells it that a hand opened (show_outputs.Dashboard.opened)."""
+    def __init__(self):
+        self.calls = []
+
+    def opened(self, signal, seq):
+        self.calls.append((signal, seq))
+
+
+told = Told()
+end, arms, lines = run_grips(WAIT, flip_after=3.5, change=grip_msg(1, 4.0), results=[4], signals_out=told)
+check("a signal inside the window opens the waiting hand, and once the open succeeds the dashboard is told",
+      end[0] == "COMPLETED" and arms.grips == [("GRIP_R", 0.04)] and told.calls == [("spot_grip", 1)]
+      and any(x.get("kind") == "signal" for x in lines), (end, arms.grips, told.calls))
+told = Told()
+end, arms, lines = run_grips(WAIT, flip_after=3.5, change=grip_msg(1, 4.0), results=[6], signals_out=told)
+check("... an open that fails is not reported as opened, so the other robot lets go by its own deadline",
+      arms.grips == [("GRIP_R", 0.04)] and told.calls == [], told.calls)
 held = []
-for flip in (None, 1.0, 5.5):           # no signal, one before the window opens, one after it closes
-    end, arms, lines = run_grips(WAIT, flip_after=flip, change={"signals": {"spot_grip": 1}})
+# no signal; one before the window opens; one after it closes; one in the window but past its confirm_by_s
+for flip, by in ((None, 4.0), (1.0, 4.0), (5.5, 9.0), (3.5, 2.5)):
+    end, arms, lines = run_grips(WAIT, flip_after=flip, change=grip_msg(1, by))
     held.append(end[0] == "COMPLETED" and arms.grips == [] and any(x.get("kind") == "signal_missed" for x in lines))
-check("no signal, an early one or a late one: the hand keeps holding and the show plays on", all(held), held)
+check("no signal, an early one, a late one, or one past its confirm_by: the hand keeps holding, the show plays on",
+      all(held), held)
 end, arms, lines = run_grips(["{ t: 2.0, slot: GRIP_R, do: close, after: { signal: spot_grip, within_s: 2.0 } }"])
 check("only an open may wait for a signal: a waiting close is refused", end[0] == "REFUSED" and not arms.grips, end)
 os.environ["OPENDUBS_GRIPPER_CAL"] = os.path.join(HERE, "gripper_calibration_fixture.yaml")

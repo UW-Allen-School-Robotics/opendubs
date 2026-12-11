@@ -110,6 +110,9 @@ CLAMP_DEG = 1.0
 # GRIP_CONTACT_M is contact: something is in the gripper, and that side is not closed again this run.
 GRIP_SETTLE_S = 1.5
 GRIP_CONTACT_M = 0.005
+# A hand opened on another robot's signal reports that it let go (backend/spot_signal.py, /opened). A
+# failed post is retried each tick for this long; past it, the other robot lets go by its own deadline.
+OPENED_POST_S = 2.0
 AUDIO_READY_WAIT_S = 15.0 # PLACEHOLDER: how long a start waits for the audio device to finish loading
 # The show-audio role can change hands as a run starts: the tablet that pressed start switches to its
 # face page, which drops the role for ~0.3 s and claims it again (found at the robot 2026-10-14: a
@@ -168,7 +171,7 @@ class FakeRobotState:
         self.lock = threading.Lock()
         self.s = {"ch5": "AUTO", "deadman": True, "estop": False, "arms": "active",
                   "head": True, "fault": None, "arm_pose": {"ARM_L": {}, "ARM_R": {}},
-                  "mast_operator_seq": 0, "signals": {"spot_grip": 0}}
+                  "mast_operator_seq": 0, "signals": {"spot_grip": {"seq": 0, "confirm_by_s": None}}}
         self.s.update(kw)
 
     def read(self) -> dict:
@@ -695,8 +698,10 @@ class Runner:
                  sleep=time.sleep, start_lead=START_LEAD_S, audio_output=None, audio=None,
                  arms=None, live=False, grips=None, lift=None, light=None, start="now",
                  countdown_s=None, face=None, video=None, video_override=None, video_default=None, skip=(),
-                 hand=None, base=None):
+                 hand=None, base=None, signals_out=None):
         self.path, self.limits_path, self.robot = path, limits_path, robot
+        # The dashboard, told when a hand that waited for a signal has opened (show_outputs.Dashboard)
+        self.signals_out = signals_out if live else None
         # The projector (video_out.py): {output: backend} this runner has, the operator's play-time
         # choice of output, and this run's ShowVideo per output in use
         self.video_outputs, self.video_override = video or {}, video_override
@@ -757,6 +762,8 @@ class Runner:
         # GRIP cues waiting for another robot's signal (cue.SIGNALS): slot -> the signal, its count when the
         # window opened, the show time the window closes, the cue and its own time
         self._waits = {}
+        # ... and those opened: slot -> the open goal, the signal and its seq, when the open was sent
+        self._opening = {}
         self.sent: list = []                      # (show time, slot, cue) as dispatched
         self.stop_requested = False
 
@@ -812,22 +819,29 @@ class Runner:
                 self._grip_watch.pop(slot, None)  # a newer command: the close is no longer what it holds
             self._arms_moving = True
             self._log("grip", slot=slot, open=round(frac, 3), metres=round(metres, 5), show_t=round(t, 3))
+            return gid
         except Exception as e:  # noqa: BLE001  a gripper is never a reason to stop the show
             # Once, then no more grips this run: a retry per cue would only repeat the failure.
             self.grips = None
             self._log("live_error", error=f"grip {side}: {type(e).__name__}: {e} — no more gripper cues "
                                           "are sent this run")
 
-    def _signal_count(self, name):
-        """The dashboard's count of one signal (backend/spot_signal.py), or None when it reports none."""
-        seq = (self._state.get("signals") or {}).get(name)
-        return seq if isinstance(seq, int) and not isinstance(seq, bool) else None
+    def _signal(self, name):
+        """The dashboard's view of one signal (backend/spot_signal.py): its count, and the show time the
+        last counted message must be acted on by. (None, None) when the dashboard reports none."""
+        v = (self._state.get("signals") or {}).get(name)
+        if not isinstance(v, dict):
+            return None, None
+        seq, by = v.get("seq"), v.get("confirm_by_s")
+        seq = seq if isinstance(seq, int) and not isinstance(seq, bool) else None
+        by = float(by) if isinstance(by, (int, float)) and not isinstance(by, bool) else None
+        return seq, by
 
     def _wait_open(self, slot, c, t):
         """A GRIP cue with `after:` opens only if the signal's count rises before its window closes. The
         count is noted now, as the window opens, so a signal sent earlier doesn't count (decision 231)."""
         a = c["after"]
-        base = self._signal_count(a["signal"])
+        base, _ = self._signal(a["signal"])
         until = t + float(a["within_s"])
         if base is None:
             self._log("signal_wait", slot=slot, signal=a["signal"], show_t=round(t, 3),
@@ -838,19 +852,47 @@ class Runner:
                   until_t=round(until, 3))
 
     def _signal_waits(self, t):
-        """Each tick: open a waiting hand whose signal has arrived, or let a closed window go, holding."""
+        """Each tick: open a waiting hand whose signal has arrived in time, or let a closed window go,
+        holding. In time means inside the cue's window AND by the message's own confirm_by_s, the
+        deadline the other robot keeps too, so neither robot acts on a hand-off the other gave up on."""
         for slot, w in list(self._waits.items()):
-            seq = self._signal_count(w["signal"])
-            if seq is not None and seq > w["base"] and t <= w["until"]:
+            seq, by = self._signal(w["signal"])
+            if seq is not None and seq > w["base"] and t <= w["until"] and by is not None and t <= by:
                 del self._waits[slot]
                 self._log("signal", slot=slot, signal=w["signal"], seq=seq, show_t=round(t, 3),
-                          waited_s=round(t - w["t"], 3))
-                if self.grips is not None:
-                    self._grip(slot, w["cue"], t)
-            elif t > w["until"]:
+                          confirm_by_s=by, waited_s=round(t - w["t"], 3))
+                gid = self._grip(slot, w["cue"], t) if self.grips is not None else None
+                if gid is not None:
+                    self._opening[slot] = {"gid": gid, "signal": w["signal"], "seq": seq, "since": self.clock()}
+            elif t > w["until"] or (seq is not None and seq > w["base"] and (by is None or t > by)):
                 del self._waits[slot]
                 self._log("signal_missed", slot=slot, signal=w["signal"], show_t=round(t, 3),
-                          note=f"no {w['signal']} by show time {w['until']:.2f} s, so the hand keeps holding")
+                          note=f"no {w['signal']} in time (window to {w['until']:.2f} s, "
+                               f"confirm_by {by}), so the hand keeps holding")
+
+    def _opened_checks(self, t):
+        """Once a signal-opened hand REPORTS open (its goal's result), tell the dashboard (its opened_seq), so the
+        other robot carries the object away only after Santa has let go. Retried each tick for OPENED_POST_S."""
+        for slot, o in list(self._opening.items()):
+            status = self.arms.goal_status.get(o["gid"])
+            if status is None:
+                continue
+            if status != 4:
+                del self._opening[slot]
+                self._log("live", slot=slot, note=f"the hand's open for {o['signal']} ended with status {status}, "
+                                                  "so the dashboard is not told it opened")
+                continue
+            if self.signals_out is None:
+                del self._opening[slot]
+                continue
+            try:
+                self.signals_out.opened(o["signal"], o["seq"])
+                del self._opening[slot]
+                self._log("signal_opened", slot=slot, signal=o["signal"], seq=o["seq"], show_t=round(t, 3))
+            except Exception as e:  # noqa: BLE001  the other robot then lets go by its own deadline
+                if self.clock() - o["since"] > OPENED_POST_S:
+                    del self._opening[slot]
+                    self._log("live_error", error=f"opened {o['signal']}: {type(e).__name__}: {e} — gave up")
 
     def _grip_contact_checks(self, t):
         """After each close has settled: did the fingers stop short of closed? (see GRIP_CONTACT_M)"""
@@ -1446,6 +1488,8 @@ class Runner:
                     out.tick(self.clock(), self._state.get("mast_operator_seq"))
             if self._waits:
                 self._signal_waits(t)
+            if self._opening:
+                self._opened_checks(t)
             if self.grips is not None and self._grip_watch:
                 self._grip_contact_checks(t)
             self.feed.playhead(t, True, RUNNING)
@@ -1883,7 +1927,7 @@ class Palette:
                             start=start, countdown_s=countdown_s, face=self.face if live else None,
                             video=self.video, video_override=self.video_override, audio_output=self.audio_override,
                             video_default=self.video_default(), skip=skip, hand=self.hand if live else None,
-                            base=self.base if live else None)
+                            base=self.base if live else None, signals_out=self.dashboard if live else None)
             runner.no_neck = live and self.no_neck
             for x in sinks:
                 x.note = lambda kind, **kw: runner._log(kind, **kw)
