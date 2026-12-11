@@ -600,7 +600,7 @@ CAL = G.load(os.path.join(HERE, "gripper_calibration_fixture.yaml"))
 
 
 def run_grips(show_text_cues, grips=CAL, results=None, flip_after=None, change=None, missing=(), late=None,
-              fail=False, fingers=None, signals_out=None, reached=None):
+              fail=False, fingers=None, signals_out=None, reached=None, measured=None):
     robot = R.FakeRobotState()
     sc = SimClock(robot, None if flip_after is None else 1000.0 + flip_after, change)
     log = io.StringIO()
@@ -608,7 +608,7 @@ def run_grips(show_text_cues, grips=CAL, results=None, flip_after=None, change=N
     tmp.write("id: g\nslots: [ARM_R, GRIP_R]\nrequires: {arms: active, rc_authority: AUTO}\ncues:\n"
               + "".join(f"  - {c}\n" for c in show_text_cues))
     tmp.close()
-    arms = AO.FakeArms()
+    arms = AO.FakeArms(measured)
     if fingers is not None:
         arms.fingers = dict(fingers)
     if missing:
@@ -743,12 +743,15 @@ def grip_msg(seq, by):
 
 
 class Told:
-    """The dashboard as the runner tells it that a hand opened (show_outputs.Dashboard.opened)."""
+    """The dashboard as the runner tells it a hand opened, then was free (show_outputs.Dashboard)."""
     def __init__(self):
         self.calls = []
 
     def opened(self, signal, seq):
         self.calls.append((signal, seq))
+
+    def free(self, signal, seq):
+        self.calls.append(("free", signal, seq))
 
 
 told = Told()
@@ -764,6 +767,18 @@ end2, arms2, _ = run_grips(WAIT, flip_after=3.5, change=grip_msg(1, 4.0), result
                            signals_out=told)
 check("... an open that fails, or SUCCEEDS stalled short of open, is not reported: the other robot lets go",
       arms.grips == arms2.grips == [("GRIP_R", 0.04)] and told.calls == [], told.calls)
+FREE = ["{ t: 2.0, slot: GRIP_R, do: open, after: { signal: spot_grip, within_s: 2.0, free_at_s: 4.0 } }",
+        "{ t: 8.0, slot: ARM_R, pose: rest }"]
+told = Told()
+end, arms, lines = run_grips(FREE, flip_after=3.5, change=grip_msg(1, 4.0), results=[4], reached=[True],
+                             signals_out=told)
+check("with free_at_s, the hand reports FREE once its arm is where the routine has it",
+      told.calls == [("spot_grip", 1), ("free", "spot_grip", 1)], told.calls)
+told = Told()
+end, arms, lines = run_grips(FREE, flip_after=3.5, change=grip_msg(1, 4.0), results=[4], reached=[True],
+                             signals_out=told, measured={"ARM_L": [0.0] * 7, "ARM_R": [0.0, 10.0] + [0.0] * 5})
+check("... but not while the arm is measured off that pose: the other robot lets go instead",
+      told.calls == [("spot_grip", 1)] and any("not reported free" in x.get("note", "") for x in lines), told.calls)
 held = []
 # no signal; one before the window opens; one after it closes; one in the window but past its confirm_by_s
 for flip, by in ((None, 4.0), (1.0, 4.0), (5.5, 9.0), (3.5, 2.5)):

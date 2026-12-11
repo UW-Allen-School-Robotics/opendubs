@@ -1225,8 +1225,8 @@ class Show:
                 if "after" in c:
                     after_msgs = self._check_after(where, c, slot)
                     msgs += after_msgs
-                    if not after_msgs:
-                        intrinsic = float(c["after"]["within_s"])   # the slot is the window's until it closes
+                    if not after_msgs:      # the slot is the hand-off's until its window closes, or until free
+                        intrinsic = max(float(c["after"]["within_s"]), float(c["after"].get("free_at_s") or 0.0))
             elif slot in GRIP_SLOTS:
                 tw: list[str] = []
                 msgs = self._check_tool(where, c, slot, fit, t, tool_state, tw)
@@ -1703,14 +1703,20 @@ class Show:
         """`after: {signal, within_s}` on a GRIP cue: the open waits for another robot's signal (SIGNALS).
         Only a full open may wait: a close sent on another robot's word could pinch that robot's hand."""
         a = c.get("after")
-        if not isinstance(a, dict) or set(a) - {"signal", "within_s"}:
-            return [f"{where}: {slot} after must be {{signal: {'|'.join(SIGNALS)}, within_s: seconds}}"]
+        if not isinstance(a, dict) or set(a) - {"signal", "within_s", "free_at_s"}:
+            return [f"{where}: {slot} after must be {{signal: {'|'.join(SIGNALS)}, within_s: seconds, "
+                    "free_at_s: seconds (optional)}"]
         p = []
         if a.get("signal") not in SIGNALS:
             p.append(f"{where}: {slot} after.signal {a.get('signal')!r} is not one of {', '.join(SIGNALS)}")
         w = a.get("within_s")
         if not (_num(w) and 0 < float(w) <= AFTER_WINDOW_MAX_S):
             p.append(f"{where}: {slot} after.within_s must be a number in (0, {AFTER_WINDOW_MAX_S:g}]")
+        f = a.get("free_at_s")
+        if f is not None and not (_num(f) and _num(w) and float(w) < float(f) <= AFTER_WINDOW_MAX_S):
+            # free_at_s: when the arm has lifted off the object, from the cue's time; after the window closes
+            p.append(f"{where}: {slot} after.free_at_s must be a number after within_s and at most "
+                     f"{AFTER_WINDOW_MAX_S:g}")
         frac = c.get("open")
         if not (c.get("do") == "open" or (_num(frac) and float(frac) >= 1.0)):
             # A full open only: a hand that lets go of an object and then lifts off it clears the object only
@@ -2580,7 +2586,7 @@ def describe(limits: dict) -> str:
       f" (contact, measured); with J4 < {ELBOW_FOLD_MIN_DEG:g} (extended) J2 <= {SHOULDER_EXTENDED_MAX_DEG:g}")
     w(f"GRIP: do open|close, or open: 0..1 (0 closed, 1 open, both sides); effort (0, {GRIP_EFFORT_MAX:g}] "
       "in the gripper controller's own units")
-    w(f"  after: {{signal: {'|'.join(SIGNALS)}, within_s <= {AFTER_WINDOW_MAX_S:g}}} on an open: it is sent only if "
+    w(f"  after: {{signal: {'|'.join(SIGNALS)}, within_s <= {AFTER_WINDOW_MAX_S:g}, free_at_s}} on an open: it is sent only if "
       "the signal arrives inside the window from the cue's time; otherwise the hand keeps holding. A full open only")
     w(f"HEAD: pan, tilt in {HEAD_RANGE_DEG} deg (90 = centre); an axis left out keeps its target; "
       f"turns at {HEAD_SLEW_DPS:g} deg/s per axis (warns if a move cannot finish)")

@@ -49,6 +49,7 @@ import arm_output  # noqa: E402
 import base_output  # noqa: E402
 import library  # noqa: E402
 import grippers  # noqa: E402
+import motion  # noqa: E402
 import hand_output  # noqa: E402
 import cue  # noqa: E402
 import face_bridge  # noqa: E402
@@ -113,6 +114,9 @@ GRIP_CONTACT_M = 0.005
 # A hand opened on another robot's signal reports that it let go (backend/spot_signal.py, /opened). A
 # failed post is retried each tick for this long; past it, the other robot lets go by its own deadline.
 OPENED_POST_S = 2.0
+# ... and once its arm has lifted off the object (the cue's after.free_at_s), it reports FREE, but only if the
+# arm is measured within this of the routine's pose then. A stalled or lagging arm may still hold the object.
+FREE_POSE_TOL_DEG = 3.0
 AUDIO_READY_WAIT_S = 15.0 # PLACEHOLDER: how long a start waits for the audio device to finish loading
 # The show-audio role can change hands as a run starts: the tablet that pressed start switches to its
 # face page, which drops the role for ~0.3 s and claims it again (found at the robot 2026-10-14: a
@@ -764,6 +768,9 @@ class Runner:
         self._waits = {}
         # ... and those opened: slot -> the open goal, the signal and its seq, when the open was sent
         self._opening = {}
+        # ... and those to report FREE once the arm has lifted off: slot -> the signal, its seq, the show time
+        self._freeing = {}
+        self._tl = {}
         self.sent: list = []                      # (show time, slot, cue) as dispatched
         self.stop_requested = False
 
@@ -863,7 +870,9 @@ class Runner:
                           confirm_by_s=by, waited_s=round(t - w["t"], 3))
                 gid = self._grip(slot, w["cue"], t) if self.grips is not None else None
                 if gid is not None:
-                    self._opening[slot] = {"gid": gid, "signal": w["signal"], "seq": seq, "since": self.clock()}
+                    free_at = w["cue"]["after"].get("free_at_s")
+                    self._opening[slot] = {"gid": gid, "signal": w["signal"], "seq": seq, "since": self.clock(),
+                                           "free_at": None if free_at is None else w["t"] + float(free_at)}
             elif t > w["until"] or (seq is not None and seq > w["base"] and (by is None or t > by)):
                 del self._waits[slot]
                 self._log("signal_missed", slot=slot, signal=w["signal"], show_t=round(t, 3),
@@ -893,10 +902,52 @@ class Runner:
                 self.signals_out.opened(o["signal"], o["seq"])
                 del self._opening[slot]
                 self._log("signal_opened", slot=slot, signal=o["signal"], seq=o["seq"], show_t=round(t, 3))
+                if o["free_at"] is not None:
+                    self._freeing[slot] = {"signal": o["signal"], "seq": o["seq"], "at": o["free_at"], "since": None}
             except Exception as e:  # noqa: BLE001  the other robot then lets go by its own deadline
                 if self.clock() - o["since"] > OPENED_POST_S:
                     del self._opening[slot]
                     self._log("live_error", error=f"opened {o['signal']}: {type(e).__name__}: {e} — gave up")
+
+    def _free_checks(self, t):
+        """At the cue's free_at_s, report FREE if the hand's arm is measured where the routine has it then
+        (within FREE_POSE_TOL_DEG): it has lifted off, so the other robot may carry the object away. Only
+        while RUNNING, since this runs only in the running loop: an abort never reports free."""
+        for slot, f in list(self._freeing.items()):
+            if t < f["at"]:
+                continue
+            arm = "ARM_L" if slot == "GRIP_L" else "ARM_R"
+            if f["since"] is None:                   # first look: is the arm where the routine has it?
+                kfs = (self._tl.get("tracks") or {}).get(arm) or []
+                measured = self.arms.measured() if hasattr(self.arms, "measured") else None
+                pose = (measured or {}).get(arm)
+                why = None
+                if not kfs:
+                    why = f"the routine has no {arm} track to check"
+                elif pose is None:
+                    why = f"{arm}'s position cannot be read"
+                else:
+                    plan = motion.Path(motion.knots(kfs, "pose_signed", None)).at(t)
+                    off = max(abs(a - b) for a, b in zip(pose, plan))
+                    if off > FREE_POSE_TOL_DEG:
+                        why = f"{arm} is {off:.1f}° from the routine's pose (over {FREE_POSE_TOL_DEG:g}°)"
+                if why:
+                    del self._freeing[slot]
+                    self._log("live", slot=slot, note=f"{f['signal']} not reported free: {why}; the other "
+                                                      "robot lets go by its own deadline")
+                    continue
+                f["since"] = self.clock()
+            if self.signals_out is None:
+                del self._freeing[slot]
+                continue
+            try:
+                self.signals_out.free(f["signal"], f["seq"])
+                del self._freeing[slot]
+                self._log("signal_free", slot=slot, signal=f["signal"], seq=f["seq"], show_t=round(t, 3))
+            except Exception as e:  # noqa: BLE001
+                if self.clock() - f["since"] > OPENED_POST_S:
+                    del self._freeing[slot]
+                    self._log("live_error", error=f"free {f['signal']}: {type(e).__name__}: {e} — gave up")
 
     def _grip_contact_checks(self, t):
         """After each close has settled: did the fingers stop short of closed? (see GRIP_CONTACT_M)"""
@@ -1277,6 +1328,7 @@ class Runner:
             show.video_override = self.video_override
             show.skip = self.skip                # a variant: validated (and its own stamp checked) as played
             tl = show.export(cue.load_limits(self.limits_path), self.limits_path)
+            self._tl = tl
         except Exception as e:  # noqa: BLE001
             return self._end(REFUSED, "PARSING_FAILURE", f"{type(e).__name__}: {e}")
         if not tl["valid"]:
@@ -1494,6 +1546,8 @@ class Runner:
                 self._signal_waits(t)
             if self._opening:
                 self._opened_checks(t)
+            if self._freeing:
+                self._free_checks(t)
             if self.grips is not None and self._grip_watch:
                 self._grip_contact_checks(t)
             self.feed.playhead(t, True, RUNNING)
