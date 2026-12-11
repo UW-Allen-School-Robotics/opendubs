@@ -806,11 +806,24 @@ The TELEOP page is not receiving the arms' joint states, so its arm view is blan
 
 Check in this order:
 
-1. [A show was refused because the device its sound plays on isn't ready](#show-audio-output-missing)
-2. [A show won't start because the head tablet isn't showing its face](#show-head-not-up)
-3. [A show with projector video was refused because the projector isn't ready](#show-video-not-ready)
-4. [The projector output couldn't be changed because a show is playing](#show-video-busy)
-5. [A show with dance steps was refused because the base tracker isn't ready](#show-base-not-ready)
+1. [The dashboard refused a grip signal that did not come from Spot](#arm-spot-signal-source)
+2. [A show was refused because the device its sound plays on isn't ready](#show-audio-output-missing)
+3. [A show won't start because the head tablet isn't showing its face](#show-head-not-up)
+4. [A show with projector video was refused because the projector isn't ready](#show-video-not-ready)
+5. [The projector output couldn't be changed because a show is playing](#show-video-busy)
+6. [A show with dance steps was refused because the base tracker isn't ready](#show-base-not-ready)
+
+### The dashboard refused a grip signal that did not come from Spot {#arm-spot-signal-source}
+
+`ARM_SPOT_SIGNAL_SOURCE` · Refused action · seen on the logs
+
+In O Christmas Tree, Santa opens the left gripper and lets go of the candy cane only after Spot reports that it holds the cane. Spot's player sends that report to the dashboard, and the dashboard accepts it only from the addresses in OPENDUBS_SPOT_ADDR, in /etc/opendubs/robot.env on the robot. It refused this report, so Santa kept holding the cane.
+
+**What to do**
+
+1. Read the address in the refusal: it is where the Thor saw the request come from.
+2. If that address is Spot's, add it to OPENDUBS_SPOT_ADDR and restart the dashboard while the arms are idle.
+3. If OPENDUBS_SPOT_ADDR already holds Spot's address, a router between Spot and the Thor rewrites it. Ask the Network lane to route Spot's address unchanged.
 
 ### A show was refused because the device its sound plays on isn't ready {#show-audio-output-missing}
 
