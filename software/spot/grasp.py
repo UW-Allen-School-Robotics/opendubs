@@ -16,8 +16,9 @@ at start_s:
 
 Any step that fails opens the jaw and backs the wrist away along its approach, and Santa keeps the prop.
 So does a confirmation that OpenDubs has not acknowledged by confirm_by_s, or Santa's hand not reported
-open by confirm_by_s + santa_open_s. Santa's own routine lifts its hand off the shaft after that, open or
-not, so Spot must have let go and backed away (RETREAT_S) before the lift starts. The show carries on either
+open by confirm_by_s + santa_open_s: Santa's own routine lifts its hand off the shaft after that, open or
+not, so Spot must have let go and backed away (RETREAT_S) before the lift starts. And so does Santa's
+hand not reported clear of the shaft by end_s - RETREAT_S. The show carries on either
 way; only the E-Stop stops it.
 
 Poses are Spot's vision frame; tag frames are Spot's fiducial convention (tags.py). The wrist is
@@ -248,10 +249,16 @@ class Grasp:
                                  "that seq belongs to an earlier hand-off", grasp)
         # Santa's routine lifts its hand at confirm_by_s + santa_open_s whether or not it opened, so with no
         # report of the open by then Spot lets go and is clear before the lift (Choreography's rule).
-        if not sig.wait_opened(self.t0 + t["confirm_by_s"] + t.get("santa_open_s", SANTA_OPEN_S)):
+        if not sig.wait_for("opened_seq", self.t0 + t["confirm_by_s"] + t.get("santa_open_s", SANTA_OPEN_S)):
             return self._give_up(f"OpenDubs recorded the grip (seq {sig.seq}) but did not report Santa's "
                                  "hand open in time", grasp)
-        self.result.update(result="holding", why=f"jaw open {open_pct:.1f} %; Santa's hand opened (seq {sig.seq})")
-        self.log(f"grasp {tid}: holding, and Santa's hand is open; Spot carries the cane from {t['end_s']:.2f} s")
+        # Santa's open fingers still trap the shaft until its hand has lifted clear (free_seq). The retreat
+        # must end by end_s, where the plan takes the arm again and closes the jaw.
+        if not sig.wait_for("free_seq", self.t0 + t["end_s"] - RETREAT_S):
+            return self._give_up(f"Santa's hand opened (seq {sig.seq}) but OpenDubs did not report it clear "
+                                 "of the shaft in time", grasp)
+        self.result.update(result="holding", why=f"jaw open {open_pct:.1f} %; Santa's hand opened and lifted "
+                                                 f"clear (seq {sig.seq})")
+        self.log(f"grasp {tid}: holding, and Santa's hand is clear; Spot carries the cane from {t['end_s']:.2f} s")
         self._until(t["end_s"])
         return self.result

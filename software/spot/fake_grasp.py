@@ -37,7 +37,7 @@ class Dashboard(http.server.BaseHTTPRequestHandler):
     """The OpenDubs dashboard's grip signal, as the Arms lane's spot_signal.py answers it. POST answers
     503 to the first `refuse` sends, then 200 with the seq (refuse=None: never 2xx). GET reports
     opened_seq once Santa's hand has opened, OPEN_S after the 200 (santa_opens=False: never)."""
-    refuse, got, santa_opens, OPEN_S = 2, [], True, 0.4
+    refuse, got, santa_opens, OPEN_S, santa_frees, FREE_S = 2, [], True, 0.4, True, 0.8
     seq, recorded_at, echo_id = 0, None, False
 
     def _json(self, code, body):
@@ -62,9 +62,11 @@ class Dashboard(http.server.BaseHTTPRequestHandler):
         self._json(200, ans)
 
     def do_GET(self):
-        opened = (Dashboard.santa_opens and Dashboard.recorded_at is not None
-                  and time.time() - Dashboard.recorded_at > Dashboard.OPEN_S)
-        self._json(200, {"seq": Dashboard.seq, "opened_seq": Dashboard.seq if opened else None})
+        since = None if Dashboard.recorded_at is None else time.time() - Dashboard.recorded_at
+        opened = Dashboard.santa_opens and since is not None and since > Dashboard.OPEN_S
+        free = opened and Dashboard.santa_frees and since > Dashboard.FREE_S
+        self._json(200, {"seq": Dashboard.seq, "opened_seq": Dashboard.seq if opened else None,
+                         "free_seq": Dashboard.seq if free else None})
 
     def log_message(self, *a):
         pass
@@ -173,6 +175,15 @@ def main():
           and res["at_s"] <= lift + 0.15,
           f"Santa never opens: Spot lets go at {res['at_s']:.2f} s, its deadline {lift:.2f} s")
     Dashboard.santa_opens = True
+
+    # 4b. Santa opens but its hand never lifts clear of the shaft: Spot lets go by end_s less its retreat.
+    Dashboard.got, Dashboard.recorded_at, Dashboard.santa_frees = [], None, False
+    s = standing(log)
+    res = run_alone(s, task(), url, log)
+    check(res["result"] == "gave up" and "clear of the shaft" in res["why"] and s.gripper_open == 1.0
+          and res["at_s"] <= task()["end_s"] - grasp.RETREAT_S + 0.15,
+          f"Santa's hand never lifts clear: Spot lets go at {res['at_s']:.2f} s and is back by end_s")
+    Dashboard.santa_frees = True
 
     # 5. A grip replayed within the dashboard's 20 s gets the earlier seq, which Santa has already opened
     # for. Spot must not take that as Santa opening now.

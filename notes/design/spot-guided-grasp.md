@@ -24,8 +24,9 @@ the task at `start_s`:
 
 Any step that fails opens the jaw and backs the wrist away along its approach, and Santa keeps the cane.
 So does a confirmation that OpenDubs has not acknowledged by `confirm_by_s`, or Santa's hand not
-reported open by `confirm_by_s` + `santa_open_s`. Santa's routine lifts its hand off the shaft after
-that, whether the hand opened or not. So Spot must have let go and backed away before the lift starts.
+reported open by `confirm_by_s` + `santa_open_s`, or not reported clear of the shaft by `end_s` less
+the retreat. Santa's routine lifts its hand off the shaft after the open deadline, whether the hand
+opened or not. So Spot must have let go and backed away before the lift starts.
 The retreat takes 1.0 s: the jaw opens fully in 0.4 s, then the wrist backs away in 0.6 s, so a
 half-open jaw can't drag the shaft. The show carries on either way. A plan with tasks plays only when the player has `--grasp`, which takes the owner's word at Spot.
 
@@ -74,13 +75,16 @@ Spot's player POSTs one JSON message to the OpenDubs dashboard (`/api/choreo/sig
 ```
 
 - The 2xx answer means only that the dashboard recorded the message. It carries the signal's `seq`.
-- Santa opens its hand only on this message, inside its waiting cue. The runner then sets `opened_seq`,
-  which `GET /api/choreo/signal/spot_grip` reports.
-- Spot polls that GET every 0.1 s. It carries the cane only once `opened_seq` is at least its `seq`.
-- With no 2xx by `confirm_by_s`, or no open by `confirm_by_s` + `santa_open_s`, Spot opens its jaw and
-  backs away. Santa keeps the cane, and its lift starts only after Spot's retreat ends.
-- So neither robot ever pulls on the cane. One case is left: Santa opens, but Spot misses the report
-  before its deadline. Then both let go, and the cane falls.
+- Santa opens its hand only on this message, inside its waiting cue. The dashboard's GET then reports
+  two steps for that `seq`. `opened_seq` means Santa's hand reached open, but its fingers still trap the
+  shaft. `free_seq` means Santa's hand has lifted clear.
+- Spot polls the GET every 0.1 s. It keeps holding only once `opened_seq` reaches its `seq`, by
+  `confirm_by_s` + `santa_open_s`. It carries the cane away only once `free_seq` reaches it, by `end_s`
+  less the 1.0 s retreat.
+- Missing any step by its deadline, Spot opens its jaw and backs away. Santa's lift starts only after
+  Spot's retreat from the open deadline has ended.
+- So neither robot ever pulls on the cane. One case is left: Santa frees the cane, but Spot misses the
+  report. Then both let go, and the cane falls.
 - The dashboard counts each play's `id` once. A resend of that id gets the same `seq` with
   `"counted": false`, and the answer echoes the id. Spot takes the `seq` only from an answer that counted
   its message or echoes its own id. So a `seq` left from an earlier hand-off can't pass for this one, for

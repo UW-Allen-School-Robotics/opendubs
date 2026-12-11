@@ -1,22 +1,20 @@
 """Spot's grip confirmation, pushed to the OpenDubs dashboard (decision 231).
 
-When Spot's jaw holds the candy cane, the player POSTs one JSON message to the dashboard and sends it
-again until the dashboard answers 2xx. Santa opens its hand only on that confirmation; with none it
-keeps the cane, so a lost message never drops it. The player sends nothing when the grasp fails.
+When Spot's jaw holds the candy cane, the player POSTs one JSON message to the dashboard's
+/api/choreo/signal/spot_grip (the Arms lane's spot_signal.py) and sends it again until a 2xx answer.
+The dashboard takes it from Spot's address only. Santa opens its hand only on that confirmation; with
+none it keeps the cane. The player sends nothing when the grasp fails.
 
-A 2xx means only that the dashboard recorded the message; its answer carries the signal's seq. Spot
-carries the cane away only once the dashboard's GET reports Santa's hand open for that seq
-(opened_seq). With no 2xx by confirm_by_s, or no open by end_s less the retreat, Spot opens its jaw and
-backs away, and Santa keeps the cane. So neither robot ever pulls on it.
+A 2xx means only that the dashboard recorded the message; its answer carries the signal's seq. The
+dashboard counts each play's "id" once: a resend of that id gets the same seq with "counted": false and
+the id echoed back. Spot takes the seq only from an answer that counted its message or echoes its own
+id, so a seq left from an earlier hand-off can never pass for this one.
 
-The dashboard counts each play's "id" once. A resend of that id gets the same seq with "counted":
-false and the id echoed back. Spot takes the seq only from an answer that counted its message or echoes
-its own id, so a seq left from an earlier hand-off can never pass for this one, whatever the
-dashboard's version. The case left: Santa opens but
-Spot misses the report before its deadline, so both let go and the cane falls.
-
-The dashboard's endpoint is POST /api/choreo/signal/spot_grip (the Arms lane's spot_signal.py). It
-answers 200 to Spot's address only, and counts resends that carry the same "id" once.
+The dashboard's GET then reports two steps for that seq: opened_seq (Santa's hand reached open, though
+its fingers still trap the shaft) and free_seq (Santa's hand has lifted clear). Spot keeps holding only
+on the first and carries the cane away only on the second. Missing either by its deadline (grasp.py),
+Spot opens its jaw and backs away, so neither robot ever pulls on the cane. The case left: Santa frees
+it but Spot misses the report, so both let go and the cane falls.
 
 The dashboard's URL is a per-robot value, so it is not in the repo: --grip-url, else the file
 ~/.opendubs-spot/grip-url on the Orin. With neither, the player logs the confirmation, sends nothing,
@@ -72,17 +70,18 @@ class GripSignal:
         """True once acknowledged; False when deadline_wall (time.time()) passes first."""
         return self.acked.wait(max(0.0, deadline_wall - time.time()))
 
-    def wait_opened(self, deadline_wall, every_s=RETRY_S):
-        """True once the dashboard's GET reports Santa's hand opened for this hand-off (opened_seq at
-        least this signal's seq); False when deadline_wall passes first, or with no seq to match."""
+    def wait_for(self, field, deadline_wall, every_s=RETRY_S):
+        """True once the dashboard's GET reports `field` (opened_seq: Santa's hand reached open; free_seq:
+        Santa's hand has lifted off the shaft) at least this signal's seq; False when deadline_wall passes
+        first, or with no seq to match."""
         if not self.url or self.seq is None:
             return False
         while time.time() < deadline_wall:
             try:
                 timeout = max(0.05, min(1.0, deadline_wall - time.time()))
                 with urllib.request.urlopen(self.url, timeout=timeout) as r:
-                    opened = json.loads(r.read() or b"{}").get("opened_seq")
-                if opened is not None and opened >= self.seq:
+                    got = json.loads(r.read() or b"{}").get(field)
+                if got is not None and got >= self.seq:
                     return True
             except (urllib.error.URLError, OSError, ValueError):
                 pass
