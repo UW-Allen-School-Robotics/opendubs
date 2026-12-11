@@ -6,8 +6,8 @@ opens only after Spot says it holds the cane, and Spot carries the cane away onl
 let go. The two robots meet here:
 
     POST /api/choreo/signal/spot_grip            from Spot's address only, every 0.1 s until a 2xx:
-         {"from": "spot", "event": "grip", "task": "candy_cane_1", "show": "<plan name>",
-          "holding": true, "show_s": 85.31, "confirm_by_s": 86.3, "jaw_open_pct": 12.0}
+         {"id": "candy_cane_1@1765480000.123", "from": "spot", "event": "grip", "task": "candy_cane_1",
+          "show": "<plan name>", "holding": true, "show_s": 85.31, "confirm_by_s": 86.3, "jaw_open_pct": 12.0}
          200 {"ok": true, "seq": n, "counted": bool}    the acknowledgement Spot waits for
          403 code ARM_SPOT_SIGNAL_SOURCE                not from Spot's address
          400                                            not that message
@@ -23,9 +23,11 @@ runner posts /opened with that seq. Spot carries the cane away only once `opened
 it was given. Without that, it opens its jaw and backs away, and Santa keeps the cane. No signal, a late
 signal, or a dashboard the runner cannot reach all end the same way: Santa keeps holding.
 
-A message counts only with `"holding": true`. Spot resends one grip until it hears back, so a message
-with the same show and task as one counted in the last REPEAT_S seconds is acknowledged again with
-the same seq and is not counted twice.
+A message counts only with `"holding": true`. Its `id` is unique to each play of the hand-off. Spot
+resends one grip until it hears back, so a message whose `id` was counted already gets that id's own
+seq again with `"counted": false`. Spot carries the cane only after a `"counted": true` answer. A
+replay of the same show and task carries a new id, so it always starts a fresh seq: an opened_seq left
+from the last play never reads as Santa opening now.
 
 Only Spot may send the grip. `OPENDUBS_SPOT_ADDR` (comma separated, in /etc/opendubs/robot.env,
 because the address belongs to one robot's network) lists the addresses the Thor sees Spot's requests
@@ -44,15 +46,15 @@ from fastapi.responses import JSONResponse
 from refusals import refuse
 
 SIGNALS = ("spot_grip",)
-REPEAT_S = 20.0         # resends of one grip arrive within a second or two; a show reaches the hand-off again after minutes
-KEPT = ("task", "show", "show_s", "confirm_by_s", "jaw_open_pct")
+IDS_KEPT = 64           # recent plays' ids, so a late resend of one is still recognised
+KEPT = ("id", "task", "show", "show_s", "confirm_by_s", "jaw_open_pct")
 
 router = APIRouter()
 _lock = threading.Lock()
 
 
 def _blank() -> dict:
-    return {"seq": 0, "t": None, "last": None, "key": None, "key_t": None, "opened_seq": None, "opened_t": None}
+    return {"seq": 0, "t": None, "last": None, "ids": {}, "opened_seq": None, "opened_t": None}
 
 
 _state = {name: _blank() for name in SIGNALS}
@@ -91,6 +93,8 @@ def grip_problem(msg) -> str | None:
         return 'this signal takes {"from": "spot", "event": "grip", ...}'
     if not isinstance(msg.get("holding"), bool):
         return '"holding" must be true or false'
+    if not msg.get("id") or not isinstance(msg["id"], str):
+        return '"id" names this play of the hand-off, and every resend repeats it'
     if not msg.get("task") or not msg.get("show"):
         return '"task" and "show" name the hand-off'
     return None
@@ -103,13 +107,14 @@ def record(name: str, msg: dict, now: float | None = None) -> tuple[int, bool]:
         s = _state[name]
         if msg.get("holding") is not True:
             return s["seq"], False
-        key = (str(msg["show"]), str(msg["task"]))
-        if s["key"] == key and s["key_t"] is not None and now - s["key_t"] < REPEAT_S:
-            s["key_t"] = now
-            return s["seq"], False
+        play = msg["id"][:128]
+        if play in s["ids"]:
+            return s["ids"][play], False
         s["seq"] += 1
-        s["t"] = s["key_t"] = now
-        s["key"] = key
+        s["t"] = now
+        s["ids"][play] = s["seq"]
+        while len(s["ids"]) > IDS_KEPT:
+            s["ids"].pop(next(iter(s["ids"])))
         s["last"] = {k: msg.get(k) for k in KEPT}
         return s["seq"], True
 

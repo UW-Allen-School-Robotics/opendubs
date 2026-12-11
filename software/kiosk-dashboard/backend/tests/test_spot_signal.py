@@ -14,7 +14,7 @@ URL = "/api/choreo/signal/spot_grip"
 
 
 def _grip(**kw):
-    return {"from": "spot", "event": "grip", "task": "candy_cane_1", "show": "o_christmas_tree",
+    return {"id": "candy_cane_1@1", "from": "spot", "event": "grip", "task": "candy_cane_1", "show": "o_christmas_tree",
             "holding": True, "show_s": 85.31, "confirm_by_s": 86.3, "jaw_open_pct": 12.0, **kw}
 
 
@@ -35,8 +35,12 @@ def test_only_spots_holding_grip_counts_once(monkeypatch):
     assert spot.post(URL, json=_grip(holding=False)).json() == {"ok": True, "seq": 0, "counted": False}
     assert spot.post(URL, json=_grip()).json() == {"ok": True, "seq": 1, "counted": True}
     assert spot.post(URL, json=_grip(show_s=85.41)).json() == {"ok": True, "seq": 1, "counted": False}
+    # A replay of the same show and task is a new play with a new id: a fresh seq, never the old one.
+    assert spot.post(URL, json=_grip(id="candy_cane_1@2")).json() == {"ok": True, "seq": 2, "counted": True}
+    assert spot.post(URL, json=_grip()).json() == {"ok": True, "seq": 1, "counted": False}   # a late resend of play 1
+    assert spot.post(URL, json={k: v for k, v in _grip().items() if k != "id"}).status_code == 400
     got = spot.get(URL).json()
-    assert got["seq"] == 1 and got["last"]["confirm_by_s"] == 86.3 and got["opened_seq"] is None
+    assert got["seq"] == 2 and got["last"]["confirm_by_s"] == 86.3 and got["opened_seq"] is None
 
 
 def test_only_this_machine_reports_the_hand_opened(monkeypatch):
