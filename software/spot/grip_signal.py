@@ -107,7 +107,8 @@ class GripSignal:
                         # this play's seq: counted now, or counted earlier for this same id (the
                         # dashboard echoes it), when the counted answer itself was lost
                         self.seq = ans.get("seq")
-                        self.counted = ans.get("counted") is True or ans.get("id") == body.get("id")
+                        self.counted = self.seq is not None and (
+                            ans.get("counted") is True or ans.get("id") == body.get("id"))
                         self.acked.set()
                         self.log(f"OpenDubs acknowledged the grip ({body['task']}) after {self.tries} tries")
                         return
