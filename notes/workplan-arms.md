@@ -453,6 +453,10 @@ and `hand_tcp` (link7 plus 186 mm) as separate frames, and E3 replaces all three
   {j1 83.6, j2 21.8, j3 −67.5, j4 38.2, j5 −55.1, j6 −32.1, j7 84.7} in the show's outward sense, cuts the
   drift to 5.6 mm, 5.1 mm of it along the finger axis. MID is inside the limits with the margin, and its time is
   halfway through the lift.
+- S4. **The show's end pose.** With no signal, Santa keeps the cane to the end of the show. At rest the level cane
+  comes within 4 mm of the chassis, so the tree ends with the left arm at rest plus j7 −45°, which gives 75 mm
+  (this lane's decision, 2026-12-11). The next motion of the left arm turns J7 back toward rest, so the operator
+  takes the cane out of Santa's hand before the left arm moves again: before PARK, another show or a routine.
 
 ## Stub register
 
