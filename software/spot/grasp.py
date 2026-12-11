@@ -42,7 +42,7 @@ MAX_CORRECTION_M = 0.08         # the wrist tag may move the grasp this far from
 MAX_CORRECTION_DEG = 20.0
 FULL_POSE_SIDE_PX = 80          # a nearer wrist tag gives orientation too; a farther one gives position only
 RETREAT_S = 0.8
-SANTA_OPEN_S = 0.7              # Santa's hand opening, unless the task gives santa_open_s (the Arms lane's figure)
+SANTA_OPEN_S = 1.0              # Santa's hand opening (the Arms lane's budget until the bench measures it), unless the task gives santa_open_s
 JAW_HOLDING_PCT = (2.0, 40.0)   # the jaw's open percentage when closed on the shaft (measure at bench step 2)
 
 

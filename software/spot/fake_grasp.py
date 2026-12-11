@@ -81,7 +81,7 @@ def task(start=4.5):
     wr1_in_wrist = SE3Pose(0.0, -0.02, 0.12, face_tag)
     as_d = lambda p: {"xyz": [p.x, p.y, p.z], "quat": [p.rot.w, p.rot.x, p.rot.y, p.rot.z]}
     return {"kind": "grasp", "id": "candy_cane_1", "start_s": start, "close_s": start + 3.0,
-            "confirm_by_s": start + 4.5, "end_s": start + 6.0, "base_tag": {"id": 1, "size_m": 0.146},
+            "confirm_by_s": start + 4.5, "end_s": start + 6.3, "base_tag": {"id": 1, "size_m": 0.146},
             "wrist_tag": {"id": 2, "size_m": 0.05}, "wr1_in_base_tag": as_d(wr1_in_base),
             "wr1_in_wrist_tag": as_d(wr1_in_wrist), "approach_m": 0.10}
 
@@ -98,7 +98,7 @@ def still(window, start):
 
 def plan(t):
     return {"robot": "spot", "windows": 2, "window_s": 5.0, "lead_s": 1.0, "problems": [],
-            "commands": still(0, 0.0) + still(1, 11.0), "tasks": [t]}
+            "commands": still(0, 0.0) + still(1, 11.5), "tasks": [t]}
 
 
 def standing(log):

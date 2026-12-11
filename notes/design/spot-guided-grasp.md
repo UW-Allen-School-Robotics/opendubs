@@ -52,7 +52,7 @@ Times are seconds on the show's clock, as the plan's commands have them. Poses a
 - The wrist's +x points out through the jaw, and the approach runs along it.
 - The player checks the timing. From `start_s` to `close_s` needs at least 2.4 s, and from `close_s`
   to `confirm_by_s` at least 1.5 s. From `confirm_by_s` to `end_s` needs Santa's open time
-  (`santa_open_s`, 0.7 s unless the task gives the Arms lane's figure) plus the 0.8 s retreat.
+  (`santa_open_s`, 1.0 s until the bench measures it) plus the 0.8 s retreat.
 - ENCORE writes `confirm_by_s` and the end of Santa's waiting cue from the same moment in the show.
 - The base tag must be 146 mm, because Spot's detection assumes that size. The wrist tag may be any size
   from 20 to 200 mm.
