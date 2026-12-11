@@ -32,12 +32,12 @@ def test_only_spots_holding_grip_counts_once(monkeypatch):
     assert _client("10.42.2.30", monkeypatch, allowed="").post(URL, json=_grip()).status_code == 403
 
     spot = _client("::ffff:10.42.2.30", monkeypatch)
-    assert spot.post(URL, json=_grip(holding=False)).json() == {"ok": True, "seq": 0, "counted": False}
-    assert spot.post(URL, json=_grip()).json() == {"ok": True, "seq": 1, "counted": True}
-    assert spot.post(URL, json=_grip(show_s=85.41)).json() == {"ok": True, "seq": 1, "counted": False}
+    assert spot.post(URL, json=_grip(holding=False)).json() == {"ok": True, "seq": None, "counted": False, "id": "candy_cane_1@1"}
+    assert spot.post(URL, json=_grip()).json() == {"ok": True, "seq": 1, "counted": True, "id": "candy_cane_1@1"}
+    assert spot.post(URL, json=_grip(show_s=85.41)).json() == {"ok": True, "seq": 1, "counted": False, "id": "candy_cane_1@1"}
     # A replay of the same show and task is a new play with a new id: a fresh seq, never the old one.
-    assert spot.post(URL, json=_grip(id="candy_cane_1@2")).json() == {"ok": True, "seq": 2, "counted": True}
-    assert spot.post(URL, json=_grip()).json() == {"ok": True, "seq": 1, "counted": False}   # a late resend of play 1
+    assert spot.post(URL, json=_grip(id="candy_cane_1@2")).json() == {"ok": True, "seq": 2, "counted": True, "id": "candy_cane_1@2"}
+    assert spot.post(URL, json=_grip()).json() == {"ok": True, "seq": 1, "counted": False, "id": "candy_cane_1@1"}   # a late resend of play 1
     assert spot.post(URL, json={k: v for k, v in _grip().items() if k != "id"}).status_code == 400
     got = spot.get(URL).json()
     assert got["seq"] == 2 and got["last"]["confirm_by_s"] == 86.3 and got["opened_seq"] is None

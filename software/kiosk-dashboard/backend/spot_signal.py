@@ -8,7 +8,8 @@ let go. The two robots meet here:
     POST /api/choreo/signal/spot_grip            from Spot's address only, every 0.1 s until a 2xx:
          {"id": "candy_cane_1@1765480000.123", "from": "spot", "event": "grip", "task": "candy_cane_1",
           "show": "<plan name>", "holding": true, "show_s": 85.31, "confirm_by_s": 86.3, "jaw_open_pct": 12.0}
-         200 {"ok": true, "seq": n, "counted": bool}    the acknowledgement Spot waits for
+         200 {"ok": true, "seq": n or null, "counted": bool, "id": the message's id}   Spot's acknowledgement;
+             seq is always this id's own, and null when this id was never counted
          403 code ARM_SPOT_SIGNAL_SOURCE                not from Spot's address
          400                                            not that message
     POST /api/choreo/signal/spot_grip/opened     from this machine only (the show runner): {"seq": n}
@@ -25,7 +26,8 @@ signal, or a dashboard the runner cannot reach all end the same way: Santa keeps
 
 A message counts only with `"holding": true`. Its `id` is unique to each play of the hand-off. Spot
 resends one grip until it hears back, so a message whose `id` was counted already gets that id's own
-seq again with `"counted": false`. Spot carries the cane only after a `"counted": true` answer. A
+seq again with `"counted": false`. Every answer echoes the message's `id`, so Spot can tell its own
+play's seq from any other when the first, counted answer was lost. A
 replay of the same show and task carries a new id, so it always starts a fresh seq: an opened_seq left
 from the last play never reads as Santa opening now.
 
@@ -100,14 +102,14 @@ def grip_problem(msg) -> str | None:
     return None
 
 
-def record(name: str, msg: dict, now: float | None = None) -> tuple[int, bool]:
+def record(name: str, msg: dict, now: float | None = None) -> tuple[int | None, bool]:
     """Count Spot's grip if it holds the cane and is not a resend. Returns (seq, counted)."""
     now = time.monotonic() if now is None else now
     with _lock:
         s = _state[name]
-        if msg.get("holding") is not True:
-            return s["seq"], False
         play = msg["id"][:128]
+        if msg.get("holding") is not True:     # this play's own seq if it was counted, else none: never another play's
+            return s["ids"].get(play), False
         if play in s["ids"]:
             return s["ids"][play], False
         s["seq"] += 1
@@ -160,7 +162,7 @@ async def post_signal(name: str, request: Request):
     if why:
         return JSONResponse({"ok": False, "error": why}, status_code=400)
     seq, counted = record(name, msg)
-    return JSONResponse({"ok": True, "seq": seq, "counted": counted})
+    return JSONResponse({"ok": True, "seq": seq, "counted": counted, "id": msg["id"][:128]})
 
 
 @router.post("/api/choreo/signal/{name}/opened")
