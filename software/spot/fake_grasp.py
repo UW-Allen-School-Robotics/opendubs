@@ -1,4 +1,4 @@
-"""Checks the guided grasp (grasp.py) on the fake Spot, with no robot. Runs in about 30 s:
+"""Checks the guided grasp (grasp.py) on the fake Spot, with no robot. Runs in about 40 s:
 
     cd software/spot
     uv run --no-project --python 3.12 --with 'bosdyn-client==5.1.4' --with opencv-python-headless \
@@ -6,7 +6,8 @@
 
 The fake's prop sits 3.6 cm and 6 deg from where Santa's joint angles say, so the base tag alone misses;
 only the wrist tag's correction lands the jaw on the shaft. A local stand-in for the OpenDubs dashboard
-answers 503 twice, then 200, so the confirmation must be sent again until acknowledged.
+answers 503 twice, then 200, so the confirmation must be sent again until acknowledged; Spot then waits
+for its report that Santa's hand opened.
 """
 import http.server
 import json
@@ -33,14 +34,33 @@ def check(ok, what):
 
 
 class Dashboard(http.server.BaseHTTPRequestHandler):
-    """Answers 503 to the first `refuse` POSTs, then 200; refuse=None never answers 2xx."""
-    refuse, got = 2, []
+    """The OpenDubs dashboard's grip signal, as the Arms lane's spot_signal.py answers it. POST answers
+    503 to the first `refuse` sends, then 200 with the seq (refuse=None: never 2xx). GET reports
+    opened_seq once Santa's hand has opened, OPEN_S after the 200 (santa_opens=False: never)."""
+    refuse, got, santa_opens, OPEN_S = 2, [], True, 0.4
+    seq, recorded_at = 0, None
+
+    def _json(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_POST(self):
         Dashboard.got.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
-        bad = Dashboard.refuse is None or len(Dashboard.got) <= Dashboard.refuse
-        self.send_response(503 if bad else 200)
-        self.end_headers()
+        if Dashboard.refuse is None or len(Dashboard.got) <= Dashboard.refuse:
+            return self._json(503, {"error": "busy"})
+        if Dashboard.recorded_at is None:
+            Dashboard.seq += 1
+            Dashboard.recorded_at = time.time()
+        self._json(200, {"ok": True, "seq": Dashboard.seq})
+
+    def do_GET(self):
+        opened = (Dashboard.santa_opens and Dashboard.recorded_at is not None
+                  and time.time() - Dashboard.recorded_at > Dashboard.OPEN_S)
+        self._json(200, {"seq": Dashboard.seq, "opened_seq": Dashboard.seq if opened else None})
 
     def log_message(self, *a):
         pass
@@ -60,7 +80,7 @@ def task(start=4.5):
     wr1_in_wrist = SE3Pose(0.0, -0.02, 0.12, face_tag)
     as_d = lambda p: {"xyz": [p.x, p.y, p.z], "quat": [p.rot.w, p.rot.x, p.rot.y, p.rot.z]}
     return {"kind": "grasp", "id": "candy_cane_1", "start_s": start, "close_s": start + 3.0,
-            "confirm_by_s": start + 4.5, "end_s": start + 5.3, "base_tag": {"id": 1, "size_m": 0.146},
+            "confirm_by_s": start + 4.5, "end_s": start + 6.0, "base_tag": {"id": 1, "size_m": 0.146},
             "wrist_tag": {"id": 2, "size_m": 0.05}, "wr1_in_base_tag": as_d(wr1_in_base),
             "wr1_in_wrist_tag": as_d(wr1_in_wrist), "approach_m": 0.10}
 
@@ -77,7 +97,7 @@ def still(window, start):
 
 def plan(t):
     return {"robot": "spot", "windows": 2, "window_s": 5.0, "lead_s": 1.0, "problems": [],
-            "commands": still(0, 0.0) + still(1, 10.0), "tasks": [t]}
+            "commands": still(0, 0.0) + still(1, 11.0), "tasks": [t]}
 
 
 def standing(log):
@@ -134,13 +154,21 @@ def main():
     res = pb.tasks[0] if pb.tasks else {}
     check(pb.state == "DONE" and res.get("result") == "holding", f"the show plays through and the grasp holds "
           f"({pb.state}, {res.get('result')}: {res.get('why')})")
-    check(len(Dashboard.got) == 3 and len({m["id"] for m in Dashboard.got}) == 1
+    check(len(Dashboard.got) == 3 and len({m["id"] for m in Dashboard.got}) == 1 and "seq 1" in res.get("why", "")
           and Dashboard.got[-1]["confirm_by_s"] == task()["confirm_by_s"],
           f"the confirmation was sent until acknowledged ({len(Dashboard.got)} POSTs, the third answered 200)")
     check(all(w["on_time"] for w in s.sent) and len(s.sent) == 2,
           f"both windows reached Spot before they started ({[w['margin_s'] for w in s.sent]} s to spare)")
 
-    # 4. Without the wrist tag Spot never reaches in: it gives up at the pre-grasp point, sending nothing.
+    # 4. The dashboard records the grip, but Santa's hand never opens: Spot lets go rather than pull.
+    Dashboard.got, Dashboard.recorded_at, Dashboard.santa_opens, Dashboard.refuse = [], None, False, 0
+    s = standing(log)
+    res = run_alone(s, task(), url, log)
+    check(res["result"] == "gave up" and "open in time" in res["why"] and s.gripper_open == 1.0,
+          f"Santa never opens: Spot lets go and backs away ({res['why']})")
+    Dashboard.santa_opens = True
+
+    # 5. Without the wrist tag Spot never reaches in: it gives up at the pre-grasp point, sending nothing.
     Dashboard.got = []
     s = standing(log)
     s.WRIST_TAG_SEEN = False
@@ -149,8 +177,8 @@ def main():
           and not Dashboard.got and len(s.moves) == 2,
           f"no wrist tag: gives up, jaw open, backs away, nothing sent ({res['why']})")
 
-    # 5. OpenDubs never acknowledges: at confirm_by Spot lets go and backs away, and Santa keeps the cane.
-    Dashboard.got, Dashboard.refuse = [], None
+    # 6. OpenDubs never acknowledges: at confirm_by Spot lets go and backs away, and Santa keeps the cane.
+    Dashboard.got, Dashboard.recorded_at, Dashboard.refuse = [], None, None
     s = standing(log)
     res = run_alone(s, task(), url, log)
     check(res["result"] == "gave up" and "acknowledge" in res["why"] and s.gripper_open == 1.0

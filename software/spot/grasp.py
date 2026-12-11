@@ -11,11 +11,12 @@ at start_s:
    really is. The correction is refused if it is implausibly large.
 4. The wrist slides forward onto the prop and arrives at close_s; the jaw closes on it.
 5. Spot's own sensing confirms the grip (is_gripper_holding_item, and the jaw open by the amount the
-   prop's shaft leaves). The player pushes the confirmation to OpenDubs (grip_signal.py) and holds
-   still until end_s while Santa opens its hand.
+   prop's shaft leaves). The player pushes the confirmation to OpenDubs (grip_signal.py), holds still
+   until the dashboard reports Santa's hand open, and carries the prop from end_s.
 
 Any step that fails opens the jaw and backs the wrist away along its approach, and Santa keeps the prop.
-So does a confirmation that OpenDubs has not acknowledged by confirm_by_s. The show carries on either
+So does a confirmation that OpenDubs has not acknowledged by confirm_by_s, or Santa's hand not reported
+open by end_s less the retreat. The show carries on either
 way; only the E-Stop stops it.
 
 Poses are Spot's vision frame; tag frames are Spot's fiducial convention (tags.py). The wrist is
@@ -41,6 +42,7 @@ MAX_CORRECTION_M = 0.08         # the wrist tag may move the grasp this far from
 MAX_CORRECTION_DEG = 20.0
 FULL_POSE_SIDE_PX = 80          # a nearer wrist tag gives orientation too; a farther one gives position only
 RETREAT_S = 0.8
+SANTA_OPEN_S = 0.7              # Santa's hand opening, unless the task gives santa_open_s (the Arms lane's figure)
 JAW_HOLDING_PCT = (2.0, 40.0)   # the jaw's open percentage when closed on the shaft (measure at bench step 2)
 
 
@@ -93,8 +95,9 @@ def task_problems(plan):
         elif b - c < CONFIRM_AFTER_CLOSE_S + CONFIRM_SEND_S:
             out.append(f"{name}: confirm_by is {b - c:.2f} s after close; needs at least "
                        f"{CONFIRM_AFTER_CLOSE_S + CONFIRM_SEND_S:.1f} s")
-        elif e - b < RETREAT_S:
-            out.append(f"{name}: end is {e - b:.2f} s after confirm_by; a retreat needs {RETREAT_S} s")
+        elif e - b < t.get("santa_open_s", SANTA_OPEN_S) + RETREAT_S:
+            out.append(f"{name}: end is {e - b:.2f} s after confirm_by; Santa's open and a retreat need "
+                       f"{t.get('santa_open_s', SANTA_OPEN_S) + RETREAT_S:.1f} s")
         if abs(t["base_tag"].get("size_m", 0) - BASE_TAG_M) > 1e-3:
             out.append(f"{name}: the base tag must be {BASE_TAG_M * 1000:.0f} mm, the size Spot's detection "
                        "assumes")
@@ -235,7 +238,10 @@ class Grasp:
                                      open_pct), deadline)
         if not sig.wait(deadline):
             return self._give_up("OpenDubs did not acknowledge the grip in time", grasp)
-        self.result.update(result="holding", why=f"jaw open {open_pct:.1f} %, acknowledged")
-        self.log(f"grasp {tid}: holding, and OpenDubs acknowledged; Spot holds still until {t['end_s']:.2f} s")
+        if not sig.wait_opened(self.t0 + t["end_s"] - RETREAT_S):
+            return self._give_up(f"OpenDubs recorded the grip (seq {sig.seq}) but did not report Santa's "
+                                 "hand open in time", grasp)
+        self.result.update(result="holding", why=f"jaw open {open_pct:.1f} %; Santa's hand opened (seq {sig.seq})")
+        self.log(f"grasp {tid}: holding, and Santa's hand is open; Spot carries the cane from {t['end_s']:.2f} s")
         self._until(t["end_s"])
         return self.result

@@ -19,12 +19,12 @@ the task at `start_s`:
    player refuses a correction over 8 cm or 20°.
 4. The wrist slides onto the shaft and arrives at `close_s`. The jaw closes.
 5. Spot's own sensing confirms the grip: `is_gripper_holding_item`, and the jaw left open by the shaft's
-   width. The player pushes the confirmation to OpenDubs and holds still until `end_s`, while Santa
-   opens its hand.
+   width. The player pushes the confirmation to OpenDubs. Spot holds still until the dashboard reports
+   Santa's hand open, then carries the cane from `end_s`.
 
 Any step that fails opens the jaw and backs the wrist away along its approach, and Santa keeps the cane.
-So does a confirmation that OpenDubs has not acknowledged by `confirm_by_s`. The show carries on either
-way. A plan with tasks plays only when the player has `--grasp`, which takes the owner's word at Spot.
+So does a confirmation that OpenDubs has not acknowledged by `confirm_by_s`, or Santa's hand not
+reported open by `end_s` less the retreat. The show carries on either way. A plan with tasks plays only when the player has `--grasp`, which takes the owner's word at Spot.
 
 On the fake Spot, the cane sits 3.6 cm and 6° from where Santa's joint angles put it. The base tag alone
 would miss, and the wrist tag's correction lands the jaw within 3 mm.
@@ -36,7 +36,7 @@ Times are seconds on the show's clock, as the plan's commands have them. Poses a
 
 ```json
 {"kind": "grasp", "id": "candy_cane_1",
- "start_s": 80.1, "close_s": 84.776, "confirm_by_s": 86.3, "end_s": 87.2,
+ "start_s": 81.41, "close_s": 84.776, "confirm_by_s": 86.29, "end_s": 88.15,
  "base_tag": {"id": 1, "size_m": 0.146},
  "wrist_tag": {"id": 2, "size_m": 0.05},
  "wr1_in_base_tag": {"xyz": [...], "quat": [...]},
@@ -51,7 +51,9 @@ Times are seconds on the show's clock, as the plan's commands have them. Poses a
   +x points up, +y left and +z out of the face.
 - The wrist's +x points out through the jaw, and the approach runs along it.
 - The player checks the timing. From `start_s` to `close_s` needs at least 2.4 s, and from `close_s`
-  to `confirm_by_s` at least 1.5 s. From `confirm_by_s` to `end_s` needs at least 0.8 s.
+  to `confirm_by_s` at least 1.5 s. From `confirm_by_s` to `end_s` needs Santa's open time
+  (`santa_open_s`, 0.7 s unless the task gives the Arms lane's figure) plus the 0.8 s retreat.
+- ENCORE writes `confirm_by_s` and the end of Santa's waiting cue from the same moment in the show.
 - The base tag must be 146 mm, because Spot's detection assumes that size. The wrist tag may be any size
   from 20 to 200 mm.
 - `jaw_holding_pct` is the jaw's open percentage when it is closed on the shaft. Bench step 2 measures
@@ -68,11 +70,14 @@ Spot's player POSTs one JSON message to the OpenDubs dashboard (`/api/choreo/sig
  "show_s": 85.31, "confirm_by_s": 86.3, "jaw_open_pct": 12.0}
 ```
 
-- Santa opens its hand only on this message. Santa ignores a message that reaches it after
-  `confirm_by_s` on its own show clock.
-- If Spot has no acknowledgement by `confirm_by_s`, it opens its jaw and backs away.
-- So the robots never pull on the cane together. One case is left: the message arrives in time, but its
-  answer is lost. Then Santa opens, Spot opens too, and the cane falls.
+- The 2xx answer means only that the dashboard recorded the message. It carries the signal's `seq`.
+- Santa opens its hand only on this message, inside its waiting cue. The runner then sets `opened_seq`,
+  which `GET /api/choreo/signal/spot_grip` reports.
+- Spot polls that GET every 0.1 s. It carries the cane only once `opened_seq` is at least its `seq`.
+- With no 2xx by `confirm_by_s`, or no open by `end_s` less the retreat, Spot opens its jaw and backs
+  away. Santa keeps the cane.
+- So neither robot ever pulls on the cane. One case is left: Santa opens, but Spot misses the report
+  before its deadline. Then both let go, and the cane falls.
 - The player sends nothing when the grasp fails.
 - The dashboard's URL is a per-robot value, so the repo doesn't hold it. It comes from `--grip-url`, or
   else the file `~/.opendubs-spot/grip-url` on the Orin.

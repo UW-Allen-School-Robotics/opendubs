@@ -4,11 +4,11 @@ When Spot's jaw holds the candy cane, the player POSTs one JSON message to the d
 again until the dashboard answers 2xx. Santa opens its hand only on that confirmation; with none it
 keeps the cane, so a lost message never drops it. The player sends nothing when the grasp fails.
 
-Both robots stop at the same point on the show clock, the task's confirm_by_s, which the message
-carries. If Spot has no acknowledgement by then, it opens its jaw and backs away, and Santa keeps the
-cane. Santa ignores a confirmation that reaches it after confirm_by_s. So the two never pull on the cane
-together. The one case left is a message that arrives in time with its answer lost: Santa opens, Spot
-opens too, and the cane falls.
+A 2xx means only that the dashboard recorded the message; its answer carries the signal's seq. Spot
+carries the cane away only once the dashboard's GET reports Santa's hand open for that seq
+(opened_seq). With no 2xx by confirm_by_s, or no open by end_s less the retreat, Spot opens its jaw and
+backs away, and Santa keeps the cane. So neither robot ever pulls on it. The case left: Santa opens but
+Spot misses the report before its deadline, so both let go and the cane falls.
 
 The dashboard's endpoint is POST /api/choreo/signal/spot_grip (the Arms lane's spot_signal.py). It
 answers 200 to Spot's address only, and counts resends that carry the same "id" once.
@@ -53,6 +53,7 @@ class GripSignal:
         self.acked = threading.Event()
         self.tries = 0
         self.answer = None
+        self.seq = None                 # the dashboard's count for this hand-off, from its 2xx answer
 
     def send(self, body, deadline_wall):
         if not self.url:
@@ -65,6 +66,23 @@ class GripSignal:
         """True once acknowledged; False when deadline_wall (time.time()) passes first."""
         return self.acked.wait(max(0.0, deadline_wall - time.time()))
 
+    def wait_opened(self, deadline_wall, every_s=RETRY_S):
+        """True once the dashboard's GET reports Santa's hand opened for this hand-off (opened_seq at
+        least this signal's seq); False when deadline_wall passes first, or with no seq to match."""
+        if not self.url or self.seq is None:
+            return False
+        while time.time() < deadline_wall:
+            try:
+                timeout = max(0.05, min(1.0, deadline_wall - time.time()))
+                with urllib.request.urlopen(self.url, timeout=timeout) as r:
+                    opened = json.loads(r.read() or b"{}").get("opened_seq")
+                if opened is not None and opened >= self.seq:
+                    return True
+            except (urllib.error.URLError, OSError, ValueError):
+                pass
+            time.sleep(min(every_s, max(0.0, deadline_wall - time.time())))
+        return False
+
     def _run(self, body, deadline_wall):
         data = json.dumps(body).encode()
         while time.time() < deadline_wall:
@@ -76,6 +94,10 @@ class GripSignal:
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     self.answer = r.status
                     if 200 <= r.status < 300:
+                        try:
+                            self.seq = json.loads(r.read() or b"{}").get("seq")
+                        except ValueError:
+                            self.seq = None
                         self.acked.set()
                         self.log(f"OpenDubs acknowledged the grip ({body['task']}) after {self.tries} tries")
                         return
