@@ -214,6 +214,7 @@ class FakeSession:
         m, deg = pose_error(self._wr1, self._grasp_truth) if self._wr1 is not None else (9.9, 99.0)
         self.jaw_holding = m <= self.HOLD_WITHIN[0] and deg <= self.HOLD_WITHIN[1]
         self.gripper_open = 0.12 if self.jaw_holding else 0.0
+        self.jaw_closes = getattr(self, "jaw_closes", 0) + 1
         self.log(f"fake Spot closes its jaw {m * 1000:.1f} mm, {deg:.1f} deg from the shaft: "
                  + ("holding" if self.jaw_holding else "missed"))
 

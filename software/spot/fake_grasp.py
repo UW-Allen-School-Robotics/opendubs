@@ -171,16 +171,18 @@ def main():
     s = standing(log)
     res = run_alone(s, task(), url, log)
     lift = task()["confirm_by_s"] + grasp.SANTA_OPEN_S
-    check(res["result"] == "gave up" and "open in time" in res["why"] and s.gripper_open == 1.0
-          and res["at_s"] <= lift + 0.15,
-          f"Santa never opens: Spot lets go at {res['at_s']:.2f} s, its deadline {lift:.2f} s")
+    back_m = grasp.pose_error(s.moves[-1][-1][1], s._grasp_truth)[0]
+    check(res["result"] == "gave up" and "open in time" in res["why"] and s.gripper_open == 0.0
+          and s.jaw_closes == 2 and back_m >= 0.14 and res["at_s"] <= lift + 0.15,
+          f"Santa never opens: Spot lets go at {res['at_s']:.2f} s (deadline {lift:.2f} s), backs off "
+          f"{back_m * 100:.0f} cm and closes its jaw")
     Dashboard.santa_opens = True
 
     # 4b. Santa opens but its hand never lifts clear of the shaft: Spot lets go by end_s less its retreat.
     Dashboard.got, Dashboard.recorded_at, Dashboard.santa_frees = [], None, False
     s = standing(log)
     res = run_alone(s, task(), url, log)
-    check(res["result"] == "gave up" and "clear of the shaft" in res["why"] and s.gripper_open == 1.0
+    check(res["result"] == "gave up" and "clear of the shaft" in res["why"] and s.gripper_open == 0.0
           and res["at_s"] <= task()["end_s"] - grasp.RETREAT_S + 0.15,
           f"Santa's hand never lifts clear: Spot lets go at {res['at_s']:.2f} s and is back by end_s")
     Dashboard.santa_frees = True
@@ -191,7 +193,7 @@ def main():
     Dashboard.recorded_at = time.time() - 5.0           # an earlier hand-off, counted, and Santa opened
     s = standing(log)
     res = run_alone(s, task(), url, log)
-    check(res["result"] == "gave up" and "earlier hand-off" in res["why"] and s.gripper_open == 1.0,
+    check(res["result"] == "gave up" and "earlier hand-off" in res["why"] and s.gripper_open == 0.0,
           f"a seq left from an earlier hand-off: Spot lets go ({res['why']})")
 
     # 6. The counted answer was lost: a resend gets "counted": false with this play's own id echoed back,
@@ -209,15 +211,15 @@ def main():
     s = standing(log)
     s.WRIST_TAG_SEEN = False
     res = run_alone(s, task(), url, log)
-    check(res["result"] == "gave up" and "wrist tag" in res["why"] and s.gripper_open == 1.0
+    check(res["result"] == "gave up" and "wrist tag" in res["why"] and s.gripper_open == 0.0
           and not Dashboard.got and len(s.moves) == 2,
-          f"no wrist tag: gives up, jaw open, backs away, nothing sent ({res['why']})")
+          f"no wrist tag: gives up, backs away, closes its jaw, nothing sent ({res['why']})")
 
     # 8. OpenDubs never acknowledges: at confirm_by Spot lets go and backs away, and Santa keeps the cane.
     Dashboard.got, Dashboard.recorded_at, Dashboard.refuse = [], None, None
     s = standing(log)
     res = run_alone(s, task(), url, log)
-    check(res["result"] == "gave up" and "acknowledge" in res["why"] and s.gripper_open == 1.0
+    check(res["result"] == "gave up" and "acknowledge" in res["why"] and s.gripper_open == 0.0
           and len(Dashboard.got) >= 3, f"no acknowledgement: lets go at confirm_by ({len(Dashboard.got)} POSTs)")
 
     if FAILS:

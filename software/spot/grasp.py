@@ -45,6 +45,8 @@ MAX_CORRECTION_DEG = 20.0
 FULL_POSE_SIDE_PX = 80          # a nearer wrist tag gives orientation too; a farther one gives position only
 JAW_OPEN_S = 0.4                # the jaw opens fully before the wrist moves, so it cannot drag the shaft
 RETREAT_MOVE_S = 0.6
+RETREAT_M = 0.15                # the wrist backs off at least this far, then the jaw closes, so a cane
+                                # Santa still holds and lifts passes clear of Spot's fingers
 RETREAT_S = JAW_OPEN_S + RETREAT_MOVE_S
 SANTA_OPEN_S = 1.0              # Santa's hand opening (the Arms lane's budget until the bench measures it), unless the task gives santa_open_s
 JAW_HOLDING_PCT = (2.0, 40.0)   # the jaw's open percentage when closed on the shaft (measure at bench step 2)
@@ -180,7 +182,11 @@ class Grasp:
             if wrist is not None:
                 self._until(self._now_s() + JAW_OPEN_S)
                 if self.going():
-                    self.s.move_wr1([(RETREAT_MOVE_S, wrist * back(self.t.get("approach_m", 0.10)))])
+                    away = max(RETREAT_M, self.t.get("approach_m", 0.10))
+                    self.s.move_wr1([(RETREAT_MOVE_S, wrist * back(away))])
+                    self._until(self._now_s() + RETREAT_MOVE_S)
+                    if self.going():
+                        self.s.close_jaw()
         except Exception as e:
             self.log(f"grasp {self.t.get('id')}: backing away failed: {e}")
         self._until(self.t["end_s"])

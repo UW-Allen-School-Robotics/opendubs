@@ -27,8 +27,13 @@ So does a confirmation that OpenDubs has not acknowledged by `confirm_by_s`, or 
 reported open by `confirm_by_s` + `santa_open_s`, or not reported clear of the shaft by `end_s` less
 the retreat. Santa's routine lifts its hand off the shaft after the open deadline, whether the hand
 opened or not. So Spot must have let go and backed away before the lift starts.
-The retreat takes 1.0 s: the jaw opens fully in 0.4 s, then the wrist backs away in 0.6 s, so a
-half-open jaw can't drag the shaft. The show carries on either way. A plan with tasks plays only when the player has `--grasp`, which takes the owner's word at Spot.
+The retreat takes 1.0 s. The jaw opens fully in 0.4 s, so a half-open jaw can't drag the shaft. Then
+the wrist backs 0.15 m away in 0.6 s, and the jaw closes, so a cane that Santa still holds and lifts
+passes clear of Spot's fingers.
+
+After a task, the player sends the next window only once the task returns at `end_s`. It drops every arm
+point less than 0.3 s ahead, so the plan's point at `end_s` never reaches Spot. Spot's arm then moves
+from wherever the task left it to the plan's next point. The show carries on either way. A plan with tasks plays only when the player has `--grasp`, which takes the owner's word at Spot.
 
 On the fake Spot, the cane sits 3.6 cm and 6° from where Santa's joint angles put it. The base tag alone
 would miss, and the wrist tag's correction lands the jaw within 3 mm.
