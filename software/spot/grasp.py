@@ -238,6 +238,9 @@ class Grasp:
                                      open_pct), deadline)
         if not sig.wait(deadline):
             return self._give_up("OpenDubs did not acknowledge the grip in time", grasp)
+        if not sig.counted:
+            return self._give_up(f"the dashboard answered with seq {sig.seq} but did not count this grip; "
+                                 "that seq belongs to an earlier hand-off", grasp)
         if not sig.wait_opened(self.t0 + t["end_s"] - RETREAT_S):
             return self._give_up(f"OpenDubs recorded the grip (seq {sig.seq}) but did not report Santa's "
                                  "hand open in time", grasp)

@@ -78,6 +78,10 @@ Spot's player POSTs one JSON message to the OpenDubs dashboard (`/api/choreo/sig
   away. Santa keeps the cane.
 - So neither robot ever pulls on the cane. One case is left: Santa opens, but Spot misses the report
   before its deadline. Then both let go, and the cane falls.
+- The dashboard counts one message per show and task within 20 s. It answers a repeat with the earlier
+  `seq` and `"counted": false`. Spot carries the cane only after a counted answer, so a `seq` left from
+  an earlier hand-off can't pass for this one, for example when a bench plan is replayed at once. If the
+  counted answer itself is lost, Spot lets go. Santa may then open too, and the cane falls.
 - The player sends nothing when the grasp fails.
 - The dashboard's URL is a per-robot value, so the repo doesn't hold it. It comes from `--grip-url`, or
   else the file `~/.opendubs-spot/grip-url` on the Orin.

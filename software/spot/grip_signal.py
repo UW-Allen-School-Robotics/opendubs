@@ -7,7 +7,11 @@ keeps the cane, so a lost message never drops it. The player sends nothing when 
 A 2xx means only that the dashboard recorded the message; its answer carries the signal's seq. Spot
 carries the cane away only once the dashboard's GET reports Santa's hand open for that seq
 (opened_seq). With no 2xx by confirm_by_s, or no open by end_s less the retreat, Spot opens its jaw and
-backs away, and Santa keeps the cane. So neither robot ever pulls on it. The case left: Santa opens but
+backs away, and Santa keeps the cane. So neither robot ever pulls on it.
+
+The dashboard counts one message per show and task within 20 s and answers a repeat with the earlier
+seq and "counted": false. Spot carries the cane only after a counted answer, so a seq left from an
+earlier hand-off (a bench plan replayed at once) can never pass for this one. The case left: Santa opens but
 Spot misses the report before its deadline, so both let go and the cane falls.
 
 The dashboard's endpoint is POST /api/choreo/signal/spot_grip (the Arms lane's spot_signal.py). It
@@ -54,6 +58,7 @@ class GripSignal:
         self.tries = 0
         self.answer = None
         self.seq = None                 # the dashboard's count for this hand-off, from its 2xx answer
+        self.counted = False            # the dashboard counted this hand-off's message (its 2xx said so)
 
     def send(self, body, deadline_wall):
         if not self.url:
@@ -95,9 +100,10 @@ class GripSignal:
                     self.answer = r.status
                     if 200 <= r.status < 300:
                         try:
-                            self.seq = json.loads(r.read() or b"{}").get("seq")
+                            ans = json.loads(r.read() or b"{}")
                         except ValueError:
-                            self.seq = None
+                            ans = {}
+                        self.seq, self.counted = ans.get("seq"), ans.get("counted") is True
                         self.acked.set()
                         self.log(f"OpenDubs acknowledged the grip ({body['task']}) after {self.tries} tries")
                         return

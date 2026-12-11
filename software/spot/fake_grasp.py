@@ -52,10 +52,11 @@ class Dashboard(http.server.BaseHTTPRequestHandler):
         Dashboard.got.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
         if Dashboard.refuse is None or len(Dashboard.got) <= Dashboard.refuse:
             return self._json(503, {"error": "busy"})
-        if Dashboard.recorded_at is None:
+        counted = Dashboard.recorded_at is None
+        if counted:
             Dashboard.seq += 1
             Dashboard.recorded_at = time.time()
-        self._json(200, {"ok": True, "seq": Dashboard.seq})
+        self._json(200, {"ok": True, "seq": Dashboard.seq, "counted": counted})
 
     def do_GET(self):
         opened = (Dashboard.santa_opens and Dashboard.recorded_at is not None
@@ -168,7 +169,16 @@ def main():
           f"Santa never opens: Spot lets go and backs away ({res['why']})")
     Dashboard.santa_opens = True
 
-    # 5. Without the wrist tag Spot never reaches in: it gives up at the pre-grasp point, sending nothing.
+    # 5. A grip replayed within the dashboard's 20 s gets the earlier seq, which Santa has already opened
+    # for. Spot must not take that as Santa opening now.
+    Dashboard.got, Dashboard.refuse = [], 0
+    Dashboard.recorded_at = time.time() - 5.0           # an earlier hand-off, counted, and Santa opened
+    s = standing(log)
+    res = run_alone(s, task(), url, log)
+    check(res["result"] == "gave up" and "earlier hand-off" in res["why"] and s.gripper_open == 1.0,
+          f"a seq left from an earlier hand-off: Spot lets go ({res['why']})")
+
+    # 6. Without the wrist tag Spot never reaches in: it gives up at the pre-grasp point, sending nothing.
     Dashboard.got = []
     s = standing(log)
     s.WRIST_TAG_SEEN = False
@@ -177,7 +187,7 @@ def main():
           and not Dashboard.got and len(s.moves) == 2,
           f"no wrist tag: gives up, jaw open, backs away, nothing sent ({res['why']})")
 
-    # 6. OpenDubs never acknowledges: at confirm_by Spot lets go and backs away, and Santa keeps the cane.
+    # 7. OpenDubs never acknowledges: at confirm_by Spot lets go and backs away, and Santa keeps the cane.
     Dashboard.got, Dashboard.recorded_at, Dashboard.refuse = [], None, None
     s = standing(log)
     res = run_alone(s, task(), url, log)
