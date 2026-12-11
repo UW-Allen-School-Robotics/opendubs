@@ -1,5 +1,5 @@
-"""Spot's grip signal opens Santa's hand, so only Spot's address may send it, and a resend of one
-hand-off must not count as a second one."""
+"""Spot's grip signal opens Santa's hand, so only Spot's address may send it, only a grip that holds
+the cane counts, and Spot's resends of one grip count once. Only this machine reports the release."""
 import os
 import sys
 
@@ -10,24 +10,40 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import spot_signal  # noqa: E402
 
+URL = "/api/choreo/signal/spot_grip"
 
-def _client(host, monkeypatch, allowed="10.42.2.50"):
+
+def _grip(**kw):
+    return {"from": "spot", "event": "grip", "task": "candy_cane_1", "show": "o_christmas_tree",
+            "holding": True, "show_s": 85.31, "confirm_by_s": 86.3, "jaw_open_pct": 12.0, **kw}
+
+
+def _client(host, monkeypatch, allowed="10.42.2.30"):
     monkeypatch.setenv("OPENDUBS_SPOT_ADDR", allowed)
     app = FastAPI()
     app.include_router(spot_signal.router)
     return TestClient(app, client=(host, 40000))
 
 
-def test_only_spots_address_is_counted(monkeypatch):
-    before = spot_signal.read("spot_grip")["seq"]
-    r = _client("10.42.2.99", monkeypatch).post("/api/choreo/signal/spot_grip", json={"id": "a"})
+def test_only_spots_holding_grip_counts_once(monkeypatch):
+    spot_signal._state["spot_grip"] = spot_signal._blank()
+    r = _client("10.42.2.99", monkeypatch).post(URL, json=_grip())
     assert r.status_code == 403 and r.json()["code"] == "ARM_SPOT_SIGNAL_SOURCE"
-    r = _client("10.42.2.50", monkeypatch, allowed="").post("/api/choreo/signal/spot_grip")
-    assert r.status_code == 403                       # nothing configured: nobody may send it
-    assert spot_signal.read("spot_grip")["seq"] == before
+    assert _client("10.42.2.30", monkeypatch, allowed="").post(URL, json=_grip()).status_code == 403
 
-    spot = _client("::ffff:10.42.2.50", monkeypatch)
-    assert spot.post("/api/choreo/signal/spot_grip", json={"id": "handoff-1"}).json() == {"ok": True, "seq": before + 1}
-    assert spot.post("/api/choreo/signal/spot_grip", json={"id": "handoff-1"}).json()["seq"] == before + 1
-    got = spot.get("/api/choreo/signal/spot_grip").json()
-    assert got["seq"] == before + 1 and got["age_s"] >= 0
+    spot = _client("::ffff:10.42.2.30", monkeypatch)
+    assert spot.post(URL, json=_grip(holding=False)).json() == {"ok": True, "seq": 0, "counted": False}
+    assert spot.post(URL, json=_grip()).json() == {"ok": True, "seq": 1, "counted": True}
+    assert spot.post(URL, json=_grip(show_s=85.41)).json() == {"ok": True, "seq": 1, "counted": False}
+    got = spot.get(URL).json()
+    assert got["seq"] == 1 and got["last"]["confirm_by_s"] == 86.3 and got["released_seq"] == 0
+
+
+def test_only_this_machine_reports_the_release(monkeypatch):
+    spot_signal._state["spot_grip"] = spot_signal._blank()
+    _client("10.42.2.30", monkeypatch).post(URL, json=_grip())
+    assert _client("10.42.2.30", monkeypatch).post(URL + "/released", json={"seq": 1}).status_code == 403
+    runner = _client("127.0.0.1", monkeypatch)
+    assert runner.post(URL + "/released", json={"seq": 2}).status_code == 409     # no such grip yet
+    assert runner.post(URL + "/released", json={"seq": 1}).json() == {"ok": True, "released_seq": 1}
+    assert runner.get(URL).json()["released_seq"] == 1

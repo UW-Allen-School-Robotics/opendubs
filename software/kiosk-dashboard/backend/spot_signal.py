@@ -2,23 +2,34 @@
 2026-12-11).
 
 In O Christmas Tree, Santa (OpenDubs' left gripper) holds a candy cane out and Spot takes it. Santa
-opens only after Spot says it has the cane. Spot's player POSTs that to this dashboard and resends
-until it gets a 200; the show runner's waiting cue reads it back here and decides whether to open.
+opens only after Spot says it holds the cane, and Spot carries the cane away only after Santa says it
+let go. The two robots meet here:
 
-    POST /api/choreo/signal/spot_grip   body {"id": "<one id per hand-off>"} (optional)
-         200 {"ok": true, "seq": n}     the acknowledgement Spot's player waits for
-         403 code ARM_SPOT_SIGNAL_SOURCE  the request did not come from Spot's address
-    GET  /api/choreo/signal/spot_grip   {"seq": n, "age_s": seconds since the last one, or null}
+    POST /api/choreo/signal/spot_grip            from Spot's address only, every 0.1 s until a 2xx:
+         {"from": "spot", "event": "grip", "task": "candy_cane_1", "show": "<plan name>",
+          "holding": true, "show_s": 85.31, "confirm_by_s": 86.3, "jaw_open_pct": 12.0}
+         200 {"ok": true, "seq": n, "counted": bool}    the acknowledgement Spot waits for
+         403 code ARM_SPOT_SIGNAL_SOURCE                not from Spot's address
+         400                                            not that message
+    POST /api/choreo/signal/spot_grip/released   from this machine only (the show runner): {"seq": n}
+         after the gripper reports open, for grip n
+    GET  /api/choreo/signal/spot_grip
+         {"seq", "age_s", "last": the last counted message, "released_seq", "released_age_s"}
 
-THIS MOVES NOTHING. It only records that the signal arrived. The runner opens the gripper, and only
-inside its window (bars 56 to 57, closing at bar 57 beat 4): it notes `seq` when the window opens and
-opens the hand only on a higher one. No signal, a late signal, or a dashboard the runner cannot reach
-all mean Santa keeps holding the cane.
+THIS MOVES NOTHING. It only records what each robot said. The show runner's waiting cue opens the
+gripper: it notes `seq` when its window opens and opens only on a higher one, and only while its own
+show clock is at or before that message's `confirm_by_s`. After the gripper reports open, the runner
+posts /released with that seq. Spot carries the cane away only once `released_seq` reaches the seq it
+was given. Without that, it opens its jaw and backs away, and Santa keeps the cane. No signal, a late
+signal, or a dashboard the runner cannot reach all end the same way: Santa keeps holding.
 
-Only Spot may send it. `OPENDUBS_SPOT_ADDR` (comma separated, in /etc/opendubs/robot.env, because the
-address belongs to one robot's network) lists the addresses the Thor sees Spot's requests come from.
-Unset, every sender is refused. Resends of one hand-off carry the same `id`, and `seq` counts that
-hand-off once.
+A message counts only with `"holding": true`. Spot resends one grip until it hears back, so a message
+with the same show and task as one counted in the last REPEAT_S seconds is acknowledged again with
+the same seq and is not counted twice.
+
+Only Spot may send the grip. `OPENDUBS_SPOT_ADDR` (comma separated, in /etc/opendubs/robot.env,
+because the address belongs to one robot's network) lists the addresses the Thor sees Spot's requests
+come from. Unset, every sender is refused.
 """
 from __future__ import annotations
 
@@ -33,11 +44,18 @@ from fastapi.responses import JSONResponse
 from refusals import refuse
 
 SIGNALS = ("spot_grip",)
-_IDS_KEPT = 32          # recent hand-off ids, so a resend is acknowledged without counting twice
+REPEAT_S = 20.0         # resends of one grip arrive within a second or two; a show reaches the hand-off again after minutes
+KEPT = ("task", "show", "show_s", "confirm_by_s", "jaw_open_pct")
 
 router = APIRouter()
 _lock = threading.Lock()
-_state = {name: {"seq": 0, "t": None, "ids": []} for name in SIGNALS}
+
+
+def _blank() -> dict:
+    return {"seq": 0, "t": None, "last": None, "key": None, "key_t": None, "released_seq": 0, "released_t": None}
+
+
+_state = {name: _blank() for name in SIGNALS}
 
 
 def allowed_senders(raw: str | None = None) -> set[str]:
@@ -52,59 +70,114 @@ def allowed_senders(raw: str | None = None) -> set[str]:
     return out
 
 
-def sender_ok(host: str | None, allowed: set[str]) -> bool:
+def _ip(host: str | None):
     try:
         ip = ipaddress.ip_address((host or "").split("%")[0])
     except ValueError:
-        return False
-    if getattr(ip, "ipv4_mapped", None):           # ::ffff:10.42.2.50 on a dual-stack socket
-        ip = ip.ipv4_mapped
-    return str(ip) in allowed
+        return None
+    return ip.ipv4_mapped if getattr(ip, "ipv4_mapped", None) else ip   # ::ffff:10.42.2.30 on a dual-stack socket
 
 
-def record(name: str, hand_off_id: str | None, now: float | None = None) -> int:
-    """Count one signal (a resend of a known id counts nothing) and return the current seq."""
+def sender_ok(host: str | None, allowed: set[str]) -> bool:
+    ip = _ip(host)
+    return ip is not None and str(ip) in allowed
+
+
+def grip_problem(msg) -> str | None:
+    """Why `msg` is not Spot's grip message, or None."""
+    if not isinstance(msg, dict):
+        return "send Spot's grip message as a JSON object"
+    if msg.get("from") != "spot" or msg.get("event") != "grip":
+        return 'this signal takes {"from": "spot", "event": "grip", ...}'
+    if not isinstance(msg.get("holding"), bool):
+        return '"holding" must be true or false'
+    if not msg.get("task") or not msg.get("show"):
+        return '"task" and "show" name the hand-off'
+    return None
+
+
+def record(name: str, msg: dict, now: float | None = None) -> tuple[int, bool]:
+    """Count Spot's grip if it holds the cane and is not a resend. Returns (seq, counted)."""
     now = time.monotonic() if now is None else now
     with _lock:
         s = _state[name]
-        if hand_off_id is not None and hand_off_id in s["ids"]:
-            return s["seq"]
-        if hand_off_id is not None:
-            s["ids"] = (s["ids"] + [hand_off_id])[-_IDS_KEPT:]
+        if msg.get("holding") is not True:
+            return s["seq"], False
+        key = (str(msg["show"]), str(msg["task"]))
+        if s["key"] == key and s["key_t"] is not None and now - s["key_t"] < REPEAT_S:
+            s["key_t"] = now
+            return s["seq"], False
         s["seq"] += 1
-        s["t"] = now
-        return s["seq"]
+        s["t"] = s["key_t"] = now
+        s["key"] = key
+        s["last"] = {k: msg.get(k) for k in KEPT}
+        return s["seq"], True
+
+
+def released(name: str, seq: int, now: float | None = None) -> bool:
+    now = time.monotonic() if now is None else now
+    with _lock:
+        s = _state[name]
+        if not 0 < seq <= s["seq"]:
+            return False
+        if seq > s["released_seq"]:
+            s["released_seq"], s["released_t"] = seq, now
+        return True
 
 
 def read(name: str, now: float | None = None) -> dict:
     now = time.monotonic() if now is None else now
+    age = lambda t: None if t is None else round(now - t, 3)  # noqa: E731
     with _lock:
         s = _state[name]
-        return {"seq": s["seq"], "age_s": None if s["t"] is None else round(now - s["t"], 3)}
+        return {"seq": s["seq"], "age_s": age(s["t"]), "last": s["last"],
+                "released_seq": s["released_seq"], "released_age_s": age(s["released_t"])}
+
+
+def _unknown(name: str) -> JSONResponse:
+    return JSONResponse({"error": f"no signal '{name}'; known: {', '.join(SIGNALS)}"}, status_code=404)
 
 
 @router.post("/api/choreo/signal/{name}")
 async def post_signal(name: str, request: Request):
     if name not in SIGNALS:
-        return JSONResponse({"error": f"no signal '{name}'; known: {', '.join(SIGNALS)}"}, status_code=404)
+        return _unknown(name)
     host = request.client.host if request.client else None
     if not sender_ok(host, allowed_senders()):
         return refuse("ARM_SPOT_SIGNAL_SOURCE",
                       f"refused: this signal came from {host or 'an unknown address'}, which is not Spot's "
                       "address in OPENDUBS_SPOT_ADDR", 403)
-    hand_off_id = None
-    if await request.body():
-        try:
-            msg = await request.json()
-        except ValueError:
-            return JSONResponse({"error": "send JSON: {\"id\": \"...\"}, or no body"}, status_code=400)
-        if isinstance(msg, dict) and msg.get("id") is not None:
-            hand_off_id = str(msg["id"])[:128]
-    return JSONResponse({"ok": True, "seq": record(name, hand_off_id)})
+    try:
+        msg = await request.json()
+    except ValueError:
+        msg = None
+    why = grip_problem(msg)
+    if why:
+        return JSONResponse({"ok": False, "error": why}, status_code=400)
+    seq, counted = record(name, msg)
+    return JSONResponse({"ok": True, "seq": seq, "counted": counted})
+
+
+@router.post("/api/choreo/signal/{name}/released")
+async def post_released(name: str, request: Request):
+    if name not in SIGNALS:
+        return _unknown(name)
+    ip = _ip(request.client.host if request.client else None)
+    if ip is None or not ip.is_loopback:
+        return JSONResponse({"ok": False, "error": "only the show runner on this machine reports a release"},
+                            status_code=403)
+    try:
+        seq = int((await request.json()).get("seq"))
+    except (ValueError, TypeError, AttributeError):
+        return JSONResponse({"ok": False, "error": 'send {"seq": n}, the grip the gripper opened for'},
+                            status_code=400)
+    if not released(name, seq):
+        return JSONResponse({"ok": False, "error": f"no grip {seq} to release"}, status_code=409)
+    return JSONResponse({"ok": True, "released_seq": read(name)["released_seq"]})
 
 
 @router.get("/api/choreo/signal/{name}")
 def get_signal(name: str):
     if name not in SIGNALS:
-        return JSONResponse({"error": f"no signal '{name}'; known: {', '.join(SIGNALS)}"}, status_code=404)
+        return _unknown(name)
     return read(name)

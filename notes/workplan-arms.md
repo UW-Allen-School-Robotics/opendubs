@@ -423,11 +423,18 @@ and `hand_tcp` (link7 plus 186 mm) as separate frames, and E3 replaces all three
 ## Phase S — shows with another robot
 
 - S1. **Spot's grip signal** (owner's decision 231, 2026-12-11). In O Christmas Tree, Santa's left gripper holds
-  the candy cane and opens only after Spot reports that it has the cane. Spot's player POSTs
-  `/api/choreo/signal/spot_grip` to the dashboard and resends until it gets a 200. `backend/spot_signal.py`
-  accepts the signal only from `OPENDUBS_SPOT_ADDR` (in `/etc/opendubs/robot.env`) and records it. It moves
-  nothing. The Choreography lane's waiting cue reads `seq` back, inside bars 56 to 57 only. With no signal, Santa
-  keeps the cane. The Network lane routes Spot's address to the Thor unchanged.
+  the candy cane and opens only after Spot reports that it holds the cane. Spot's player POSTs its grip message
+  (Spot lane's spec, `notes/design/spot-guided-grasp.md`) to `/api/choreo/signal/spot_grip` every 0.1 s until it
+  gets a 2xx. `backend/spot_signal.py` accepts it only from `OPENDUBS_SPOT_ADDR` (in `/etc/opendubs/robot.env`,
+  10.42.2.30 once decision 233 is approved). It counts a message only with `"holding": true`, and it counts
+  Spot's resends of one show and task once. It moves nothing.
+- S1a. The Choreography lane's waiting cue notes `seq` when its window opens at bar 56, so a grip sent before
+  then does not count. The cue opens the hand on a higher `seq` while its show clock is at or before the
+  message's `confirm_by_s`, which the show file sets for both robots.
+- S1b. **Closing handshake.** A 2xx only says the dashboard heard Spot. After the gripper reports open, the
+  runner POSTs `/released` with that `seq`, and the GET's `released_seq` reaches it. Spot carries the cane away
+  only then. Otherwise it opens its jaw and backs away, and Santa keeps the cane. So the two robots never pull on
+  the cane together, and a dashboard restart in the window can only keep the hand closed.
 - S2. **The cane's grip.** Before the first bench session, this lane checks that the gripper's 5.0 effort holds
   the 18 mm shaft against Spot's pull. The first bench step moves Santa's arm, so it needs the owner's word in
   this lane's chat.
