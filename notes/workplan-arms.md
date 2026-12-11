@@ -428,9 +428,10 @@ and `hand_tcp` (link7 plus 186 mm) as separate frames, and E3 replaces all three
   gets a 2xx. `backend/spot_signal.py` accepts it only from `OPENDUBS_SPOT_ADDR` (in `/etc/opendubs/robot.env`,
   10.42.2.30 once decision 233 is approved). It counts a message only with `"holding": true`, and it counts
   Spot's resends of one show and task once. It moves nothing.
-- S1a. The Choreography lane's waiting cue notes `seq` when its window opens at bar 56, so a grip sent before
-  then does not count. The cue opens the hand on a higher `seq` while its show clock is at or before the
-  message's `confirm_by_s`, which the show file sets for both robots.
+- S1a. The Choreography lane's waiting cue notes `seq` when its window opens, so a grip sent before then
+  does not count. The cue opens the hand on a higher `seq` while its show clock is at or before the message's
+  `confirm_by_s`. The show file sets the window and that one deadline for both robots, and the owner's decision
+  234 may move them. Nothing in the Arms code names a bar.
 - S1b. **Closing handshake.** A 2xx only says the dashboard heard Spot. When the gripper's open goal succeeds,
   the runner POSTs `/opened` with that `seq`, and the GET's `opened_seq` reaches it. Spot carries the cane away
   only then. Otherwise it opens its jaw and backs away, and Santa keeps the cane. So the two robots never pull on
