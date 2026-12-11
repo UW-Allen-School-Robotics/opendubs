@@ -51,3 +51,12 @@ def test_only_this_machine_reports_the_hand_opened(monkeypatch):
     assert runner.post(URL + "/opened", json={"seq": 2}).status_code == 409     # no such grip yet
     assert runner.post(URL + "/opened", json={"seq": 1}).json() == {"ok": True, "opened_seq": 1}
     assert runner.get(URL).json()["opened_seq"] == 1
+
+    # Free comes from this machine too, and only after the hand opened for that same grip.
+    assert _client("10.42.2.30", monkeypatch).post(URL + "/free", json={"seq": 1}).status_code == 403
+    _client("10.42.2.30", monkeypatch).post(URL, json=_grip(id="candy_cane_1@2"))
+    assert runner.post(URL + "/free", json={"seq": 2}).status_code == 409        # grip 2 never opened
+    assert runner.get(URL).json()["free_seq"] is None
+    assert runner.post(URL + "/free", json={"seq": 1}).json() == {"ok": True, "free_seq": 1}
+    assert runner.get(URL).json()["free_seq"] < 2                                 # play 2's Spot keeps waiting
+

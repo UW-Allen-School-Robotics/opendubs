@@ -432,10 +432,14 @@ and `hand_tcp` (link7 plus 186 mm) as separate frames, and E3 replaces all three
   does not count. The cue opens the hand on a higher `seq` while its show clock is at or before the message's
   `confirm_by_s`. The show file sets the window and that one deadline for both robots, and the owner's decision
   234 may move them. Nothing in the Arms code names a bar.
-- S1b. **Closing handshake.** A 2xx only says the dashboard heard Spot. When the gripper's open goal succeeds,
-  the runner POSTs `/opened` with that `seq`, and the GET's `opened_seq` reaches it. Spot carries the cane away
-  only then. Otherwise it opens its jaw and backs away, and Santa keeps the cane. So the two robots never pull on
-  the cane together, and a dashboard restart in the window can only keep the hand closed.
+- S1b. **Closing handshake, in two reports.** A 2xx only says the dashboard heard Spot. When the open goal
+  reaches open (status 4 with `reached_goal`), the runner POSTs `/opened` with that `seq`. The open fingers still
+  surround the shaft (S3), so Spot only keeps holding on `opened_seq`. Without it by `confirm_by_s` plus Santa's
+  open time, Spot lets go and backs away before the lift starts, and Santa lifts the cane in its closed hand.
+  When the lift is done and the arm is within 3 degrees of the routine's pose, the runner POSTs `/free`, which
+  the dashboard accepts only for the grip the hand opened for. Spot carries the cane away only on `free_seq`.
+  Without it by its later deadline, Spot lets go, and the cane stays in Santa's open hand or falls. The two
+  robots never pull on the cane together, and a dashboard restart in the window can only keep the hand closed.
 - S2. **The cane's grip.** Before the first bench session, this lane checks that the gripper's 5.0 effort holds
   the 18 mm shaft against Spot's pull. It also measures how long the open goal takes to succeed from holding the
   shaft. ENCORE sets the gap from `confirm_by_s` to `end_s` from that figure, and uses 1.0 s until then. The

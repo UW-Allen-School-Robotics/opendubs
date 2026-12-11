@@ -13,16 +13,25 @@ let go. The two robots meet here:
          403 code ARM_SPOT_SIGNAL_SOURCE                not from Spot's address
          400                                            not that message
     POST /api/choreo/signal/spot_grip/opened     from this machine only (the show runner): {"seq": n}
-         after the gripper's open goal succeeds, for grip n
+         when the gripper's open goal reaches open, for grip n
+    POST /api/choreo/signal/spot_grip/free       from this machine only (the show runner): {"seq": n}
+         when the lift-off after that open is done and the cane is clear of Santa's fingers
     GET  /api/choreo/signal/spot_grip
-         {"seq", "age_s", "last": the last counted message, "opened_seq" (null until the hand opens), "opened_age_s"}
+         {"seq", "age_s", "last": the last counted message,
+          "opened_seq", "opened_age_s", "free_seq", "free_age_s"}  (each *_seq null until it happens)
 
 THIS MOVES NOTHING. It only records what each robot said. The show runner's waiting cue opens the
 gripper: it notes `seq` when its window opens and opens only on a higher one, and only while its own
-show clock is at or before that message's `confirm_by_s`. When the gripper's open goal succeeds, the
-runner posts /opened with that seq. Spot carries the cane away only once `opened_seq` reaches the seq
-it was given. Without that, it opens its jaw and backs away, and Santa keeps the cane. No signal, a late
-signal, or a dashboard the runner cannot reach all end the same way: Santa keeps holding.
+show clock is at or before that message's `confirm_by_s`. When the open goal reaches open, the runner
+posts /opened with that seq. The open fingers still surround the shaft, so Spot keeps holding while
+Santa lifts its hand off. When that lift is done, the runner posts /free. Spot carries the cane away
+only once `free_seq` reaches the seq it was given.
+
+Spot decides before the lift starts. With no `opened_seq` by its deadline, it opens its jaw and backs
+away, and Santa keeps the cane, lifting it with the closed hand. With no `free_seq` by its later
+deadline, it lets go too, and the cane stays in Santa's open hand or falls. Either way the two robots
+never pull on the cane together. No signal, a late signal, or a dashboard the runner cannot reach all
+leave the cane with Santa.
 
 A message counts only with `"holding": true`. Its `id` is unique to each play of the hand-off. Spot
 resends one grip until it hears back, so a message whose `id` was counted already gets that id's own
@@ -56,7 +65,7 @@ _lock = threading.Lock()
 
 
 def _blank() -> dict:
-    return {"seq": 0, "t": None, "last": None, "ids": {}, "opened_seq": None, "opened_t": None}
+    return {"seq": 0, "t": None, "last": None, "ids": {}, "opened_seq": None, "opened_t": None, "free_seq": None, "free_t": None}
 
 
 _state = {name: _blank() for name in SIGNALS}
@@ -121,15 +130,22 @@ def record(name: str, msg: dict, now: float | None = None) -> tuple[int | None, 
         return s["seq"], True
 
 
-def opened(name: str, seq: int, now: float | None = None) -> bool:
+REPORTS = ("opened", "free")
+
+
+def report(name: str, what: str, seq: int, now: float | None = None) -> str | None:
+    """Record the runner's report `what` for grip `seq`; None, or why it is refused. A hand is free
+    only after it opened for that same grip."""
     now = time.monotonic() if now is None else now
     with _lock:
         s = _state[name]
         if not 0 < seq <= s["seq"]:
-            return False
-        if seq > (s["opened_seq"] or 0):
-            s["opened_seq"], s["opened_t"] = seq, now
-        return True
+            return f"no grip {seq}"
+        if what == "free" and s["opened_seq"] != seq:
+            return f"the hand has not opened for grip {seq}"
+        if seq > (s[f"{what}_seq"] or 0):
+            s[f"{what}_seq"], s[f"{what}_t"] = seq, now
+        return None
 
 
 def read(name: str, now: float | None = None) -> dict:
@@ -138,7 +154,8 @@ def read(name: str, now: float | None = None) -> dict:
     with _lock:
         s = _state[name]
         return {"seq": s["seq"], "age_s": age(s["t"]), "last": s["last"],
-                "opened_seq": s["opened_seq"], "opened_age_s": age(s["opened_t"])}
+                "opened_seq": s["opened_seq"], "opened_age_s": age(s["opened_t"]),
+                "free_seq": s["free_seq"], "free_age_s": age(s["free_t"])}
 
 
 def _unknown(name: str) -> JSONResponse:
@@ -165,22 +182,23 @@ async def post_signal(name: str, request: Request):
     return JSONResponse({"ok": True, "seq": seq, "counted": counted, "id": msg["id"][:128]})
 
 
-@router.post("/api/choreo/signal/{name}/opened")
-async def post_opened(name: str, request: Request):
-    if name not in SIGNALS:
-        return _unknown(name)
+@router.post("/api/choreo/signal/{name}/{what}")
+async def post_report(name: str, what: str, request: Request):
+    if name not in SIGNALS or what not in REPORTS:
+        return _unknown(f"{name}/{what}")
     ip = _ip(request.client.host if request.client else None)
     if ip is None or not ip.is_loopback:
-        return JSONResponse({"ok": False, "error": "only the show runner on this machine reports that the hand opened"},
+        return JSONResponse({"ok": False, "error": f"only the show runner on this machine reports '{what}'"},
                             status_code=403)
     try:
         seq = int((await request.json()).get("seq"))
     except (ValueError, TypeError, AttributeError):
-        return JSONResponse({"ok": False, "error": 'send {"seq": n}, the grip the gripper opened for'},
+        return JSONResponse({"ok": False, "error": 'send {"seq": n}, the grip this report is for'},
                             status_code=400)
-    if not opened(name, seq):
-        return JSONResponse({"ok": False, "error": f"no grip {seq} to open for"}, status_code=409)
-    return JSONResponse({"ok": True, "opened_seq": read(name)["opened_seq"]})
+    why = report(name, what, seq)
+    if why:
+        return JSONResponse({"ok": False, "error": why}, status_code=409)
+    return JSONResponse({"ok": True, f"{what}_seq": read(name)[f"{what}_seq"]})
 
 
 @router.get("/api/choreo/signal/{name}")
