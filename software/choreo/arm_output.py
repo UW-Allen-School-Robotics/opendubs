@@ -93,6 +93,7 @@ class FakeArms:
         self._measured = measured if measured is not None else {"ARM_L": [0.0] * 7, "ARM_R": [0.0] * 7}
         self.grips, self.results = [], {}          # (slot, metres) sent; slot -> a goal's final status
         self.goal_status = {}                      # goal id -> that goal's own final status
+        self.reached = {}                          # gripper goal id -> its result's reached_goal, for tests
         self.grips_missing = []                    # sides whose gripper controller is "not up"
         # What the fake controllers answer: slots whose arm goals are REJECTED, or never answered
         self.reject, self.silent = set(), set()
@@ -171,6 +172,9 @@ class RosArms:
         self._jv, self._je = {}, {}          # velocity and effort, when the arm stack publishes them
         self.results = {}                    # slot -> the last goal's final status (4 ok, 5 cancelled, 6 aborted)
         self.goal_status = {}                # goal id -> that goal's OWN final status, whatever was sent since
+        # gripper goal id -> its GripperCommand result's reached_goal, or None when the result has none. A
+        # ros2_control gripper may report SUCCEEDED with stalled true, so a status alone can't say "open".
+        self.reached = {}
         self._latest = {}                    # slot -> the id of the goal most recently sent to it
         self._seq = 0
         self._goals = []
@@ -329,6 +333,9 @@ class RosArms:
             status = res.status
             err = getattr(res.result, "error_code", None)
             msg = getattr(res.result, "error_string", None) or None
+            if hasattr(res.result, "reached_goal") or hasattr(res.result, "stalled"):
+                with self.lock:
+                    self.reached[gid] = getattr(res.result, "reached_goal", None)
         except Exception:  # noqa: BLE001
             status = "UNKNOWN"
         self._record(slot, gid, status)

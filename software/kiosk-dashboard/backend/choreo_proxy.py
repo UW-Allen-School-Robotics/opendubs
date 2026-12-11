@@ -185,6 +185,21 @@ def operator_mast_seq() -> int:
         return _mast_operator["seq"]
 
 
+def signal_counts() -> dict:
+    """Each signal another robot sends a show (spot_signal.py, owner's decision 231): its count, and the
+    show time its last message must be acted on by. For the runner's waiting GRIP cue. Empty on a
+    dashboard without spot_signal.py, and the runner then holds."""
+    try:
+        import spot_signal
+    except ImportError:
+        return {}
+    out = {}
+    for name in spot_signal.SIGNALS:
+        v = spot_signal.read(name)
+        out[name] = {"seq": v["seq"], "confirm_by_s": (v.get("last") or {}).get("confirm_by_s")}
+    return out
+
+
 def robot_view(rs: dict, saf: dict, rc: dict, arms=None, head=None, effectors=None) -> dict:
     """The runner's fields from the dashboard's robot-state rollup (`rs`), safety (`saf`) and RC
     link (`rc`). Pure, so the mapping is tested without a robot. None means UNKNOWN."""
@@ -211,6 +226,7 @@ def robot_view(rs: dict, saf: dict, rc: dict, arms=None, head=None, effectors=No
         **({"effectors": effectors} if isinstance(effectors, dict) else {}),
         "arm_pose": {"ARM_L": {}, "ARM_R": {}},    # not measured yet: live output (5.6) must
         "mast_operator_seq": operator_mast_seq(),
+        "signals": signal_counts(),
     }
 
 

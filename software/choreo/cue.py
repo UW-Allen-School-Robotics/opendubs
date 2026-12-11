@@ -318,6 +318,12 @@ TRIP_DEG_S = {1: 960, 2: 960, 3: 312, 4: 312, 5: 1200, 6: 1200, 7: 1200}
 # (grippers.py); none of it is in this repository.
 GRIP_SLOTS = ("GRIP_L", "GRIP_R")
 GRIP_EFFORT_MAX = 5.0          # the controller's own max_effort; we stay at or under it
+# Signals another robot sends a show through the dashboard (backend/spot_signal.py, owner's decision 231).
+# A GRIP cue with `after: {signal, within_s}` opens only if the signal's count rises inside the window that
+# starts at the cue's time. The runner notes the count when the window opens, so a signal sent before it
+# doesn't count. With no signal in time, or no dashboard to ask, the hand keeps holding and the show plays on.
+SIGNALS = ("spot_grip",)
+AFTER_WINDOW_MAX_S = 30.0      # a sanity bound, not a measurement: a hand-off window is a few beats
 
 HEAD_RANGE_DEG = (10, 170)     # pan and tilt, clamped well inside the servos' 0..180
 HEAD_NEUTRAL_DEG = 90.0        # what a clip's `strength` scales head angles toward
@@ -460,7 +466,9 @@ SLOT_KEYS = {
     "ARM_R": {"joints", "pose", "reach", "point_at", "elbow", "standoff", "solved", "solved_for", "elbow_off"},
     # pos is KNOWN so that the old metres form is refused by name, with what replaced it
     # pose / set: a fitted tool's named poses and channels (effectors.py); open and do work on every tool
-    "GRIP_L": {"do", "open", "effort", "pos", "pose", "set"}, "GRIP_R": {"do", "open", "effort", "pos", "pose", "set"},
+    # after: an open sent only when another robot's signal arrives inside a window (SIGNALS, below)
+    "GRIP_L": {"do", "open", "effort", "pos", "pose", "set", "after"},
+    "GRIP_R": {"do", "open", "effort", "pos", "pose", "set", "after"},
     "HEAD": {"pan", "tilt"},
     "LIFT": {"do", "secs", "ack_pinch"},     # ack_pinch is KNOWN so that it is refused by name
     "SOUND": {"do", "sound", "secs", "output", "role"},
@@ -1214,9 +1222,17 @@ class Show:
             if slot in GRIP_SLOTS and fit is not None and fit["type"] == "openarm_gripper" \
                     and "pose" not in c and "set" not in c:
                 msgs = self._check_grip(where, c, slot)            # today's gripper: exactly as before
+                if "after" in c:
+                    after_msgs = self._check_after(where, c, slot)
+                    msgs += after_msgs
+                    if not after_msgs:      # the slot is the hand-off's until its window closes, or until free
+                        intrinsic = max(float(c["after"]["within_s"]), float(c["after"].get("free_at_s") or 0.0))
             elif slot in GRIP_SLOTS:
                 tw: list[str] = []
                 msgs = self._check_tool(where, c, slot, fit, t, tool_state, tw)
+                if "after" in c:
+                    msgs.append(f"{where}: {slot} after: works only on the OpenArm gripper, not on "
+                                f"{(fit or {}).get('type', 'this tool')}")
                 for q in tw:
                     warnings.append(Problem(q, *ref))
                 if not msgs and fit is not None:
@@ -1681,6 +1697,31 @@ class Show:
             self._grip_effort = True
         if eff is not None and not (_num(eff) and 0 < float(eff) <= GRIP_EFFORT_MAX):
             p.append(f"{where}: {slot} effort {eff} outside (0, {GRIP_EFFORT_MAX}]")
+        return p
+
+    def _check_after(self, where, c, slot) -> list[str]:
+        """`after: {signal, within_s}` on a GRIP cue: the open waits for another robot's signal (SIGNALS).
+        Only a full open may wait: a close sent on another robot's word could pinch that robot's hand."""
+        a = c.get("after")
+        if not isinstance(a, dict) or set(a) - {"signal", "within_s", "free_at_s"}:
+            return [f"{where}: {slot} after must be {{signal: {'|'.join(SIGNALS)}, within_s: seconds, "
+                    "free_at_s: seconds (optional)}"]
+        p = []
+        if a.get("signal") not in SIGNALS:
+            p.append(f"{where}: {slot} after.signal {a.get('signal')!r} is not one of {', '.join(SIGNALS)}")
+        w = a.get("within_s")
+        if not (_num(w) and 0 < float(w) <= AFTER_WINDOW_MAX_S):
+            p.append(f"{where}: {slot} after.within_s must be a number in (0, {AFTER_WINDOW_MAX_S:g}]")
+        f = a.get("free_at_s")
+        if f is not None and not (_num(f) and _num(w) and float(w) < float(f) <= AFTER_WINDOW_MAX_S):
+            # free_at_s: when the arm has lifted off the object, from the cue's time; after the window closes
+            p.append(f"{where}: {slot} after.free_at_s must be a number after within_s and at most "
+                     f"{AFTER_WINDOW_MAX_S:g}")
+        frac = c.get("open")
+        if not (c.get("do") == "open" or (_num(frac) and float(frac) >= 1.0)):
+            # A full open only: a hand that lets go of an object and then lifts off it clears the object only
+            # with its fingers fully open (Arms, 2026-12-11: the candy cane's 18 mm shaft).
+            p.append(f"{where}: {slot} after: only a full open (do: open, or open: 1) may wait for a signal")
         return p
 
     # ---- tools other than today's gripper (effectors.py) ------------------------------------------------
@@ -2545,6 +2586,8 @@ def describe(limits: dict) -> str:
       f" (contact, measured); with J4 < {ELBOW_FOLD_MIN_DEG:g} (extended) J2 <= {SHOULDER_EXTENDED_MAX_DEG:g}")
     w(f"GRIP: do open|close, or open: 0..1 (0 closed, 1 open, both sides); effort (0, {GRIP_EFFORT_MAX:g}] "
       "in the gripper controller's own units")
+    w(f"  after: {{signal: {'|'.join(SIGNALS)}, within_s <= {AFTER_WINDOW_MAX_S:g}, free_at_s}} on an open: it is sent only if "
+      "the signal arrives inside the window from the cue's time; otherwise the hand keeps holding. A full open only")
     w(f"HEAD: pan, tilt in {HEAD_RANGE_DEG} deg (90 = centre); an axis left out keeps its target; "
       f"turns at {HEAD_SLEW_DPS:g} deg/s per axis (warns if a move cannot finish)")
     w(f"LIFT: do up|down|stop, secs <= {LIFT_MAX_S:g}; never ack_pinch")
