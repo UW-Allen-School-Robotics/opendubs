@@ -449,7 +449,10 @@ and `hand_tcp` (link7 plus 186 mm) as separate frames, and E3 replaces all three
   the left arm's limits with the 5 degree margin, and the hand turns 6.6 degrees between them (forward
   kinematics on `description/openarm/urdf/v1.urdf`, hand_tcp at link7 plus 186 mm). A joint-linear move between
   the two poses strays up to 14 mm along the finger axis. Fully open fingers (44 mm of travel each, from the URDF) leave about 35 mm on each side of
-  the 18 mm shaft, so the lift needs a full open (`do: open`) first.
+  the 18 mm shaft, so the lift needs a full open (`do: open`) first. A keyframe MID at the Cartesian midpoint,
+  {j1 83.6, j2 21.8, j3 −67.5, j4 38.2, j5 −55.1, j6 −32.1, j7 84.7} in the show's outward sense, cuts the
+  drift to 5.6 mm, 5.1 mm of it along the finger axis. MID is inside the limits with the margin, and its time is
+  halfway through the lift.
 
 ## Stub register
 
