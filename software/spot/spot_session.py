@@ -59,7 +59,9 @@ def explain(e):
             return f"{e} -> {ADVICE[cls.__name__]}"
     return str(e)
 ESTOP_TIMEOUT_S = 9.0
+JAW_TORQUE_NM = 5.0                     # the guided grasp's close; firm on a prop's shaft (check at bench step 2)
 FREEZE_STOP_S = 1.0                     # no heartbeat for this long stops Spot
+GRASP = {"on": False}                   # --grasp: plans with grasp tasks may play (the owner's word at Spot)
 
 
 class SpotSession:
@@ -189,7 +191,10 @@ class SpotSession:
     # joints), or walking (the same, plus BASE under its own caps) when the player has --walking.
     @staticmethod
     def plan_refusal(plan):
-        problems = envelope_problems(plan)
+        from grasp import task_problems
+        problems = envelope_problems(plan) + task_problems(plan)
+        if plan.get("tasks") and not GRASP["on"]:
+            problems.append("the plan has grasp tasks, and this player was started without --grasp")
         if problems:
             return f"outside the {envelope_name()} envelope: " + "; ".join(problems[:4]) + \
                 (f"; and {len(problems) - 4} more" if len(problems) > 4 else "")
@@ -251,6 +256,102 @@ class SpotSession:
                      "Play it at a lower speed")
         elif name == "PLANNER_STATUS_FAILED":
             self.log(f"window {window}: the arm planner FAILED and goes to the window's first point")
+
+    # The guided grasp's moves (grasp.py). Each sends at once and returns; grasp.py keeps the time.
+    def prepare_grasp(self, task):
+        """The clients a grasp needs, and the hand camera at 1280 x 720 (twice the default's pixels on a
+        tag). Spot keeps that camera mode until it is changed again."""
+        from bosdyn.api import gripper_camera_param_pb2
+        from bosdyn.client.gripper_camera_param import GripperCameraParamClient
+        from bosdyn.client.image import ImageClient
+        from bosdyn.client.world_object import WorldObjectClient
+        self._need_released()
+        if not hasattr(self, "_images"):
+            self._images = self.robot.ensure_client(ImageClient.default_service_name)
+            self._world = self.robot.ensure_client(WorldObjectClient.default_service_name)
+            cam = self.robot.ensure_client(GripperCameraParamClient.default_service_name)
+            mode = gripper_camera_param_pb2.GripperCameraParams.MODE_1280_720
+            cam.set_camera_params(gripper_camera_param_pb2.GripperCameraParamRequest(
+                params=gripper_camera_param_pb2.GripperCameraParams(camera_mode=mode)))
+
+    def base_tag(self, tag_id, max_age_s=1.0):
+        """vision_T_tag of AprilTag tag_id as Spot's body cameras last saw it, or None if older than
+        max_age_s. Spot's filtered pose when it has one."""
+        from bosdyn.api import world_object_pb2
+        from bosdyn.client.frame_helpers import get_a_tform_b
+        objs = self._world.list_world_objects(object_type=[world_object_pb2.WORLD_OBJECT_APRILTAG]).world_objects
+        now = self.robot.time_sync.robot_timestamp_from_local_secs(time.time())
+        for wo in objs:
+            p = wo.apriltag_properties
+            if p.tag_id != tag_id:
+                continue
+            age = (now.seconds + now.nanos * 1e-9) - (wo.acquisition_time.seconds + wo.acquisition_time.nanos * 1e-9)
+            if age > max_age_s:
+                self.log(f"base tag {tag_id}: last seen {age:.1f} s ago, too old")
+                return None
+            ok = p.fiducial_filtered_pose_status == world_object_pb2.AprilTagProperties.STATUS_OK
+            frame = p.frame_name_fiducial_filtered if ok else p.frame_name_fiducial
+            return get_a_tform_b(wo.transforms_snapshot, VISION_FRAME_NAME, frame)
+        return None
+
+    def wrist_tag(self, tag_id, size_m):
+        """(vision_T_tag, shortest side in px) of tag tag_id in one hand-camera image; (None, px) if not seen."""
+        import cv2
+        import numpy as np
+        from bosdyn.api import image_pb2
+        from bosdyn.client.frame_helpers import get_a_tform_b
+        from bosdyn.client.image import build_image_request
+        import tags
+        r = self._images.get_image([build_image_request("hand_color_image", quality_percent=90,
+                                                        image_format=image_pb2.Image.FORMAT_JPEG)])[0]
+        img = r.shot.image
+        if img.format == image_pb2.Image.FORMAT_JPEG:
+            gray = cv2.imdecode(np.frombuffer(img.data, np.uint8), cv2.IMREAD_GRAYSCALE)
+        else:
+            arr = np.frombuffer(img.data, np.uint8).reshape(img.rows, img.cols, -1)
+            gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY) if arr.shape[2] == 3 else arr[:, :, 0]
+        i = r.source.pinhole.intrinsics
+        K = tags.camera_matrix(i.focal_length.x, i.focal_length.y, i.principal_point.x, i.principal_point.y)
+        cam_T_tag, side = tags.detect(gray, tag_id, size_m, K)
+        if cam_T_tag is None:
+            return None, side
+        vision_T_cam = get_a_tform_b(r.shot.transforms_snapshot, VISION_FRAME_NAME, r.shot.frame_name_image_sensor)
+        return vision_T_cam * cam_T_tag, side
+
+    def move_wr1(self, points, jaw_open=None):
+        """The wrist (arm_link_wr1) through [(seconds from now, vision_T_wr1)], capped at 0.3 m/s and
+        1 rad/s; with jaw_open, the jaw to that fraction open in the same command."""
+        from bosdyn.api import arm_command_pb2, robot_command_pb2, synchronized_command_pb2
+        from bosdyn.client.math_helpers import SE3Pose
+        from bosdyn.util import seconds_to_duration
+        self._need_released()
+        self._need_powered()
+        req = arm_command_pb2.ArmCartesianCommand.Request(root_frame_name=VISION_FRAME_NAME)
+        req.wrist_tform_tool.CopyFrom(SE3Pose.from_identity().to_proto())
+        req.root_tform_task.CopyFrom(SE3Pose.from_identity().to_proto())
+        req.max_linear_velocity.value = 0.3
+        req.max_angular_velocity.value = 1.0
+        for t, p in points:
+            pt = req.pose_trajectory_in_task.points.add()
+            pt.pose.CopyFrom(p.to_proto())
+            pt.time_since_reference.CopyFrom(seconds_to_duration(t))
+        sync = synchronized_command_pb2.SynchronizedCommand.Request(
+            arm_command=arm_command_pb2.ArmCommand.Request(arm_cartesian_command=req))
+        if jaw_open is not None:
+            g = RobotCommandBuilder.claw_gripper_open_fraction_command(jaw_open)
+            sync.gripper_command.CopyFrom(g.synchronized_command.gripper_command)
+        self.cmd.robot_command(robot_command_pb2.RobotCommand(synchronized_command=sync))
+
+    def close_jaw(self):
+        self.cmd.robot_command(RobotCommandBuilder.claw_gripper_open_fraction_command(0.0, max_torque=JAW_TORQUE_NM))
+
+    def open_jaw(self):
+        self.cmd.robot_command(RobotCommandBuilder.claw_gripper_open_fraction_command(1.0))
+
+    def grip(self):
+        """(is_gripper_holding_item, gripper_open_percentage) from Spot's manipulator state."""
+        m = self.state_client.get_robot_state().manipulator_state
+        return m.is_gripper_holding_item, m.gripper_open_percentage
 
     def after_show(self):
         """The show's over: stow the arm (the show ends there already) so Sit and walking work as usual."""

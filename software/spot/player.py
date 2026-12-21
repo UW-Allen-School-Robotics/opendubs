@@ -14,6 +14,7 @@ import copy
 import threading
 import time
 
+import grasp
 from spot_playback import link_windows
 from spot_session import SpotSession, explain, plan_length_s, summarize_plan
 
@@ -26,6 +27,7 @@ def at_speed(plan, speed):
     if speed == 1.0:
         return plan
     p = copy.deepcopy(plan)
+    p["tasks"] = [grasp.scale(t, speed) for t in plan.get("tasks") or []]
     for c in p["commands"]:
         c["show_start_s"] = c["show_start_s"] / speed
         for pt in c["points"]:
@@ -56,12 +58,15 @@ class Playback:
         self.speed = 1.0
         self.playing = None             # the plan as it plays, at its speed
         self._thread = None
+        self.grip_url = None            # where a grasp's confirmation goes (grip_signal.py)
+        self.tasks = []                 # each grasp task's result this play
 
     def describe(self):
         return {"state": self.state, "plan": self.name, "why": self.why, "t0": self.t0,
                 "show_s": round(time.time() - self.t0, 2) if self.t0 and self.state == "PLAYING" else None,
                 "length_s": round(plan_length_s(self.playing or self.plan), 2) if self.plan else None,
                 "speed": self.speed, "sent": self.sent, "windows": len(windows(self.plan)) if self.plan else 0,
+                "tasks": self.tasks,
                 "summary": summarize_plan(self.plan) if self.plan else ""}
 
     def load(self, name, plan):
@@ -101,7 +106,7 @@ class Playback:
         if problems:
             raise RuntimeError("refused: " + "; ".join(problems))
         self.speed = float(speed)
-        self.playing = link_windows(at_speed(self.plan, self.speed))     # smooth through window edges
+        self.playing = grasp.unlink_across_tasks(link_windows(at_speed(self.plan, self.speed)))     # smooth through window edges
         self.state, self.armed_at, self.why, self.sent = "ARMED", time.monotonic(), "", 0
         self.log(f"show READY at {self.speed:.0%} speed: Start, or ENCORE's start(at), plays it")
         return self.describe()
@@ -121,7 +126,7 @@ class Playback:
         if at - lead < now - 0.05:
             raise RuntimeError(f"refused: start time is {now - at:+.2f} s from now; the first window must be "
                                f"sent {lead} s before it")
-        self.t0, self.state = at, "PLAYING"
+        self.t0, self.state, self.tasks = at, "PLAYING", []
         self._thread = threading.Thread(target=self._play, args=(session, lead), daemon=True)
         self._thread.start()
         self.log(f"show PLAYING: t0 in {at - now:.2f} s")
@@ -139,19 +144,31 @@ class Playback:
         return self.state == "PLAYING"
 
     def _play(self, session, lead):
+        # Windows, each sent `lead` before it starts, and grasp tasks, each run at its start. A task holds
+        # this thread until its end; the plan has no points inside it, so a window due meanwhile is sent
+        # when it returns, still before the window starts.
         plan = self.playing
-        for start, cs in windows(plan):
-            send_at = self.t0 + start - lead
+        events = [(start - lead, 0, "window", cs) for start, cs in windows(plan)]
+        events += [(t["start_s"], 1, "task", t) for t in plan.get("tasks") or []]
+        for when, _, kind, item in sorted(events, key=lambda e: (e[0], e[1])):
+            send_at = self.t0 + when
             while self._going(session) and time.time() < send_at:
                 time.sleep(min(0.02, max(0.0, send_at - time.time())))
             if not self._going(session):
                 return
             try:
-                session.send_window(cs, self.t0)
-                self.sent += 1
+                if kind == "window":
+                    session.send_window(item, self.t0)
+                    self.sent += 1
+                else:
+                    g = grasp.Grasp(session, item, self.t0, self.log, lambda: self._going(session),
+                                    self.grip_url, self.name)
+                    self.tasks.append(g.result)
+                    g.run()
             except Exception as e:
-                session.stop(f"sending window {cs[0]['window']} failed: {explain(e)}")
-                self.stopped(f"send failed: {explain(e)}")
+                what = f"window {item[0]['window']}" if kind == "window" else f"task {item.get('id')}"
+                session.stop(f"{what} failed: {explain(e)}")
+                self.stopped(f"{what} failed: {explain(e)}")
                 return
         end = self.t0 + plan_length_s(plan)
         while self._going(session) and time.time() < end:

@@ -1,9 +1,10 @@
 """Before a plan goes to Spot: build every window at every speed exactly as the player sends it, and say
 what a real Spot would refuse. No robot, no player, a second or two.
 
-    uv run --no-project --python 3.12 --with 'bosdyn-client==5.1.4' python software/spot/check_plan.py [--walking] [PLAN.json ...]
+    uv run --no-project --python 3.12 --with 'bosdyn-client==5.1.4' python software/spot/check_plan.py [--walking] [--grasp] [PLAN.json ...]
     # no arguments: every plan in ~/.opendubs-spot/plans. --walking: against the walking envelope, as
-    # the player started with --walking holds it, from the fake Spot's starting pose
+    # the player started with --walking holds it, from the fake Spot's starting pose. --grasp: grasp
+    # tasks may play, as with the player's --grasp, and their timing is checked at every speed
 
 Each window is built at the moment the player would send it (lead_s before it starts), carrying the
 previous window's points as the player does, then checked by the first-run envelope and by
@@ -16,10 +17,14 @@ import os
 import sys
 
 from fake_spot import START
+from grasp import task_problems
 from player import SPEEDS, at_speed, windows
 from spot_playback import build_window, command_problems, envelope_problems, link_windows, use_envelope
 
 args = sys.argv[1:]
+grasp = "--grasp" in args
+if grasp:
+    args.remove("--grasp")
 if "--walking" in args:
     args.remove("--walking")
     use_envelope("walking")
@@ -35,6 +40,9 @@ for path in paths:
     for speed in SPEEDS:
         p = link_windows(at_speed(plan, speed))
         problems = [f"envelope: {e}" for e in envelope_problems(p)]
+        if p.get("tasks"):
+            problems += [f"task: {e}" for e in task_problems(p)] if grasp else \
+                ["the plan has grasp tasks: check it with --grasp, as the player must be started"]
         t0, carry, counts = 1.8e9, {}, []
         pose = START if any(c["part"] == "BASE" for c in p["commands"]) else None
         for start, cs in windows(p):

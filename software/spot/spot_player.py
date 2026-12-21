@@ -11,6 +11,8 @@ runner does for opendubs2; the operator page runs on any browser, such as a tabl
               planted. Only with the owner's word at Spot.
   --live      serve /live on port 8100, where a stream of velocity requests drives Spot once the operator
               switches Live on (live.py). Only with the owner's word at Spot.
+  --grasp     plans may carry grasp tasks: Spot takes a prop from OpenDubs' hand by sight (grasp.py), and
+              pushes its grip confirmation to --grip-url (grip_signal.py). Only with the owner's word at Spot.
   --listen    127.0.0.1 by default (this machine only); 0.0.0.0 on the Orin, so a tablet can reach it.
 
 The E-Stop is the person's, on the operator page:
@@ -56,7 +58,9 @@ import uvicorn
 from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
+import grip_signal
 import live as live_mode
+import spot_session
 import spot_credentials
 from player import SPEEDS, Playback
 from spot_playback import active_envelope, envelope_name, use_envelope
@@ -111,6 +115,7 @@ class Player:
         self.lock = threading.Lock()
         self.work = ThreadPoolExecutor(max_workers=1)        # one robot command at a time
         self.playback = Playback(self.log)
+        self.playback.grip_url = grip_signal.configured_url(getattr(args, "grip_url", None))
         if args.fake:
             from fake_spot import FakeSession as Session
         else:
@@ -286,7 +291,7 @@ def make_app(p):
                 "spec": SPEC, "operator": "token", "ops": OPS + (["live"] if p.live else []),
                 "beat_timeout_ms": round(FREEZE_STOP_S * 1000), "stop": "sit, then cut power",
                 "limits": limits(), "speeds_allowed": list(SPEEDS), "model": None, "calibration": {},
-                "overrides": []}
+                "overrides": [], "tasks": ["grasp"] if spot_session.GRASP["on"] else []}
 
     @app.get("/api/plans")
     def plans():
@@ -513,6 +518,12 @@ def main():
                          "Only with the owner's word at Spot")
     ap.add_argument("--allow-origin", action="append", default=[],
                     help="another browser origin allowed on /ws (and on /live), e.g. http://192.168.80.3:21099")
+    ap.add_argument("--grasp", action="store_true",
+                    help="plans may carry grasp tasks (grasp.py): Spot takes a prop from OpenDubs' hand by sight. "
+                         "Only with the owner's word at Spot")
+    ap.add_argument("--grip-url", default=None,
+                    help="where a grasp's grip confirmation is POSTed (the OpenDubs dashboard); else the file "
+                         "~/.opendubs-spot/grip-url")
     ap.add_argument("--live", action="store_true",
                     help="serve /live, where a stream of velocity requests drives Spot once the operator "
                          "switches Live on (live.py). Only with the owner's word at Spot")
@@ -526,6 +537,7 @@ def main():
     args = ap.parse_args()
     args.live_listen = args.live_listen or ["127.0.0.1"]
     use_envelope("walking" if args.walking else "first-run")
+    spot_session.GRASP["on"] = args.grasp
     _bind_or_exit(args.listen, args.port)
     if args.live:
         for addr in args.live_listen:
