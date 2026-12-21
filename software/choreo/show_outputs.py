@@ -52,6 +52,14 @@ class Dashboard:
     def light(self, body: dict) -> dict:
         return self.post("/api/choreo/light", body)
 
+    def opened(self, signal: str, seq: int) -> dict:
+        """A hand that waited for another robot's signal has opened for grip `seq` (spot_signal.py)."""
+        return self.post(f"/api/choreo/signal/{urllib.parse.quote(signal)}/opened", {"seq": int(seq)})
+
+    def free(self, signal: str, seq: int) -> dict:
+        """... and its arm has lifted off the object, so the other robot may carry it away."""
+        return self.post(f"/api/choreo/signal/{urllib.parse.quote(signal)}/free", {"seq": int(seq)})
+
 
 def base_of(url: str) -> str:
     """http://127.0.0.1:8080/api/choreo/robot -> http://127.0.0.1:8080"""
