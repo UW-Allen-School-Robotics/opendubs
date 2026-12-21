@@ -547,6 +547,9 @@ app.include_router(_tablet_relay_router)
 # The neck's HOLD, shown and released from the dashboard (neck_state.py; head protocol v9).
 from neck_state import router as _neck_hold_router  # noqa: E402
 app.include_router(_neck_hold_router)
+# Spot's grip on the candy cane, for the show runner's waiting cue (spot_signal.py; decision 231).
+from spot_signal import router as _spot_signal_router  # noqa: E402
+app.include_router(_spot_signal_router)
 # A capture mission aims a head camera at a point and holds it (look_at.py; HallPass).
 from look_at import router as _look_at_router  # noqa: E402
 app.include_router(_look_at_router)

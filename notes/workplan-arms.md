@@ -390,6 +390,74 @@ So it is not the board, the firmware or the bit-rate setting. It is the left J1 
 
 So J2 was a victim, not a second fault. **Fix:** replace the left J1 DM8009. Until then the left arm cannot run, because a joint is never excluded (`arm-degraded-mode.md`). | open | 0.26 |
 
+## Phase E — end-effector configurations (DECIDE 46, 2026-11-20)
+
+The end-effector configurator composes each arm's wrist from modules. It writes the arm's URDF macro, MJCF body
+tree, payload, parts list and hashes. The ElectroClaude board geometry lane owns the composer, the `[stack]` table
+and the generic modules. The 2CAN firmware lane owns the arm file's format (`arm-can-node`,
+`docs/arm-description.md`). This lane owns the OpenDubs side:
+
+- E1. One arm file per arm sits under `robots/<robot>/`, beside `robot.yaml`, for example
+  `robots/opendubs2/openarm-v1-left.toml` (owner's decision 61y, 2026-11-20).
+- E2. OpenDubs' own modules sit under `hardware/end-effector/modules/`: the calibration paddle and the tag plate
+  (E5). An arm file names this folder as `opendubs:hardware/end-effector/modules`.
+- E3. This lane takes the composer's outputs into `description/`, the twin and the payload limit, with the
+  input-hash check.
+- E4. Phase 1 (OpenArm V1 1A, 1B and 1C, with and without the paddle) starts when the owner's Fusion STEP exports
+  and the board geometry lane's first real modules arrive.
+- E5. `tag_plate_50` is the 50 mm tag plate on Santa's left wrist for O Christmas Tree (owner's decision 232,
+  2026-12-11). Version 1 is a stand-in. The owner's Fusion drawing replaces its boxes, tag frame and mass. The
+  plate clamps round J8's body, so it takes the `cam_mount` slot: the arm file says `[stack].cam = "tag_plate_50"`.
+  The composer accepts an add-on with no wires there from ElectroClaude `ba68838` on, so arm files pin that
+  commit or later. A slot holds one module, so Santa's left arm carries no wrist camera while it wears the plate.
+  The board geometry lane composed the stand-in on both arms, and it lands on the slot as a clamp round the ø57
+  body. One piece is missing: the arm interface module this lane writes for E1 offers `slots.cam_mount` with
+  `type = "dm4310_body_57"` at J8's clamp position.
+
+**The tool frames disagree, and the composer settles it.** `description/openarm/urdf/v1.urdf` puts
+`openarm_left_hand_tcp_joint` at link7 with no offset. The MJCFs (`gafro/openarm_bimanual.xml`,
+`mjcf/openarm_bimanual_decorated.xml`) put `hand_tcp` 0.08 m out in the hand body, about 180 mm from link7.
+`software/choreo/tcp.py` uses 186 mm (`TCP_EXT_M`). Nobody changes these by hand. The composer writes `tool_point`
+and `hand_tcp` (link7 plus 186 mm) as separate frames, and E3 replaces all three.
+
+## Phase S — shows with another robot
+
+- S1. **Spot's grip signal** (owner's decision 231, 2026-12-11). In O Christmas Tree, Santa's left gripper holds
+  the candy cane and opens only after Spot reports that it holds the cane. Spot's player POSTs its grip message
+  (Spot lane's spec, `notes/design/spot-guided-grasp.md`) to `/api/choreo/signal/spot_grip` every 0.1 s until it
+  gets a 2xx. `backend/spot_signal.py` accepts it only from `OPENDUBS_SPOT_ADDR` (in `/etc/opendubs/robot.env`,
+  10.42.2.30 once decision 233 is approved). It counts a message only with `"holding": true`, and it counts
+  Spot's resends of one show and task once. It moves nothing.
+- S1a. The Choreography lane's waiting cue notes `seq` when its window opens, so a grip sent before then
+  does not count. The cue opens the hand on a higher `seq` while its show clock is at or before the message's
+  `confirm_by_s`. The show file sets the window and that one deadline for both robots, and the owner's decision
+  234 may move them. Nothing in the Arms code names a bar.
+- S1b. **Closing handshake, in two reports.** A 2xx only says the dashboard heard Spot. When the open goal
+  reaches open (status 4 with `reached_goal`), the runner POSTs `/opened` with that `seq`. The open fingers still
+  surround the shaft (S3), so Spot only keeps holding on `opened_seq`. Without it by `confirm_by_s` plus Santa's
+  open time, Spot lets go and backs away before the lift starts, and Santa lifts the cane in its closed hand.
+  When the lift is done and the arm is within 3 degrees of the routine's pose, the runner POSTs `/free`, which
+  the dashboard accepts only for the grip the hand opened for. Spot carries the cane away only on `free_seq`.
+  Without it by its later deadline, Spot lets go, and the cane stays in Santa's open hand or falls. The two
+  robots never pull on the cane together, and a dashboard restart in the window can only keep the hand closed.
+- S2. **The cane's grip.** Before the first bench session, this lane checks that the gripper's 5.0 effort holds
+  the 18 mm shaft against Spot's pull. It also measures how long the open goal takes to succeed from holding the
+  shaft. ENCORE sets the gap from `confirm_by_s` to `end_s` from that figure, and uses 1.0 s until then. The
+  first bench step moves Santa's arm, so it needs the owner's word in this lane's chat.
+- S3. **The lift-off.** Santa lets go by opening and then backing 69 mm out along its approach, from ENCORE's
+  HAND pose to LIFT_OFF. The open fingers still surround the shaft until that lift ends. Both poses sit inside
+  the left arm's limits with the 5 degree margin, and the hand turns 6.6 degrees between them (forward
+  kinematics on `description/openarm/urdf/v1.urdf`, hand_tcp at link7 plus 186 mm). A joint-linear move between
+  the two poses strays up to 14 mm along the finger axis. Fully open fingers (44 mm of travel each, from the URDF) leave about 35 mm on each side of
+  the 18 mm shaft, so the lift needs a full open (`do: open`) first. A keyframe MID at the Cartesian midpoint,
+  {j1 83.6, j2 21.8, j3 −67.5, j4 38.2, j5 −55.1, j6 −32.1, j7 84.7} in the show's outward sense, cuts the
+  drift to 5.6 mm, 5.1 mm of it along the finger axis. MID is inside the limits with the margin, and its time is
+  halfway through the lift.
+- S4. **The show's end pose.** With no signal, Santa keeps the cane to the end of the show. At rest the level cane
+  comes within 4 mm of the chassis, so the tree ends with the left arm at rest plus j7 −45°, which gives 75 mm
+  (this lane's decision, 2026-12-11). The next motion of the left arm turns J7 back toward rest, so the operator
+  takes the cane out of Santa's hand before the left arm moves again: before PARK, another show or a routine.
+
 ## Stub register
 
 Everything that pretends, so nothing is forgotten at robot time.
@@ -402,6 +470,8 @@ Everything that pretends, so nothing is forgotten at robot time.
 | "° from stow" measured from zero | `frontend/teleop.js` | 4.3 |
 | Teach's fake joint source | choreography composer | choreography 6.3, after 0.4 |
 | `ssik` prebuilt pinned for v2 | `feat/openarm-integration`, sibling checkout | 5.1 |
+| The tag plate's boxes, tag frame and mass | `hardware/end-effector/modules/tag_plate_50` | the owner's Fusion drawing (E5) |
+| Spot's grip signal has no reader | `backend/spot_signal.py` | Choreography's waiting cue (S1) |
 
 ## Parked
 
