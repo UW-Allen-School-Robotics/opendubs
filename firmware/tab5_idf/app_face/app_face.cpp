@@ -87,7 +87,7 @@ constexpr int kRimPad = 14;             // the pupil must never touch the rim
 
 // ---- eyebrows --------------------------------------------------------------------------------
 // Added because they were missing entirely from this app. drawBrow() exists in the OLD Arduino
-// face.cpp; nothing here drew one, so "I still don't see eyebrows" was simply correct.
+// face.cpp; nothing here drew one, so the report that they were missing was simply correct.
 //
 // Worth the effort on evidence rather than taste: minimal-face work names brows as the emotion
 // INTENSIFIER ("strongly pulled-down eyebrows for anger"), and a study of animated head gestures

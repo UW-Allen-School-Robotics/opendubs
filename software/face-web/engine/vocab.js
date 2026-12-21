@@ -49,8 +49,8 @@ export const EMOTES = {
 //       middle downward and bulges the LOWER lid's middle upward -- the smile. NEGATIVE lifts the
 //       upper lid's middle into a wide, alert aperture.
 //
-// There is no pupil channel. Per-emote pupil sizes were looked at and rejected ("the pupil is too
-// big for several of them"), so the pupil stays at the baseline for every emote.
+// There is no pupil channel. Per-emote pupil sizes were looked at and rejected, because
+// several were too large, so the pupil stays at the baseline for every emote.
 export const SHAPES = {
   NEUTRAL: { lu: 0.00, ll: 0.00, lc:  0.0, wm: 1.00, hm: 1.00 },
   ALERT:   { lu: 0.00, ll: 0.00, lc: -0.5, wm: 1.00, hm: 1.00 },

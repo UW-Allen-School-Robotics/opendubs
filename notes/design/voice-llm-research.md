@@ -164,7 +164,7 @@ stand up:
 - **TTS:** Kokoro on the CPU. *(Corrected 2026-10-14: this note first said "through `kokoro-onnx`
   (MIT wrapper)". The wrapper is MIT, but it requires `phonemizer` (GPL-3.0-or-later) and
   `espeakng-loader`, which bundles the GPL espeak-ng library, so it always ships GPL code. The team
-  then decided "English only, no GPL"; how that is held is in `notes/workplan-voice.md`, V-O4.)*
+  then decided to support only English and to ship no GPL code; how that is held is in `notes/workplan-voice.md`, V-O4.)*
 - **Brain:** **Claude Haiku 5.5** when the uplink is up, and **Qwen3-4B on llama.cpp** (about
   2.5 GB) when it is not.
 - **The same tablet path, protocol and safe tools.** Only the container behind `/ws/voice` changes,

@@ -4,8 +4,8 @@ Draft, 2026-09-22. Internal. Analysis plus a proposal; **no safety constants cha
 
 ## The report
 
-"It's not always consistent and it seems like a *just right* flick of the stick is required to go
-fully down."
+The descent is inconsistent. Going all the way down seems to need a precisely timed movement of the
+stick.
 
 ## What the guard actually asks for
 
@@ -40,8 +40,7 @@ you are on varies run to run.
 the zone, the gesture is needed again, with nothing announcing that.
 
 Put together: below ~60 mm you need a deliberate 600 ms release, the threshold wanders by ±10 mm,
-and the requirement can silently return. That is exactly "sometimes it works, sometimes I need
-just the right flick".
+and the requirement can silently return. That is exactly the inconsistency in the report.
 
 ## Proposal
 

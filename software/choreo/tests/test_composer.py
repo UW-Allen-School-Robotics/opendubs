@@ -282,7 +282,7 @@ try:
 finally:
     shutil.rmtree(tmp)
 
-print("\nshow files: new, save a copy, rename, delete (the user: 'no way to make a new composer file')")
+print("\nshow files: new, save a copy, rename, delete (the user asked for a way to make a new show file)")
 tmp = tempfile.mkdtemp()
 try:
     comp = Composer(tmp, FIXTURE)

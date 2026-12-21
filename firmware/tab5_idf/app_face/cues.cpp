@@ -13,7 +13,7 @@ namespace {
 // too loud AND TOO SHRILL for something that fires on every state change. Flip this one flag to
 // bring them back.
 //
-// "Shrill" is a pitch complaint, not a volume one, so lowering the gain again would not have
+// Shrillness is about pitch, not volume, so lowering the gain again would not have
 // fixed it -- 2000 Hz is in the band the ear is most sensitive to and reads as piercing however
 // quiet it is. The Mode cue below is retuned to 950 Hz at 0.22 gain so that re-enabling starts
 // from a warmer place rather than from the thing that was rejected. Untested by ear, and marked

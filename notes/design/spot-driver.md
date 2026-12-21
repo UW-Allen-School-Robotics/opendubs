@@ -372,7 +372,7 @@ first-run envelope holds as before, with the feet planted.
 
 ## Live mode: velocity requests from another program
 
-The owner approved this on 2026-11-27 ("robot traffic - yes") for the students' traffic-control
+The owner approved this on 2026-11-27 for the students' traffic-control
 system. The students' own controller reads MOCAP and keeps the robots apart. The player only holds
 Spot to the walking limits and lets it stop when requests stop. `software/spot/live.py` has the
 message format.

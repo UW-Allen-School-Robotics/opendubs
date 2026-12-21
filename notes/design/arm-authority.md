@@ -352,7 +352,7 @@ fold into `RECOVERING` and stop being visible to an operator, unless recovery fa
 | 1 | **The stack is "active" over disabled motors after a power loss** (F16) | Nothing notices that power came back. ACTIVATE fixes it now (#84), but only when pressed | The keeper sees "motors answering, none enabled, arm marked active" and recovers on its own |
 | 2 | **A dashboard restart fires a brief software e-stop** (F17, Q8) | When the motors drop, someone has to recover them | Recovery is automatic and motion-free, so a brief e-stop costs a few seconds of `RECOVERING`, not a visit. (Q8's grace period becomes optional) |
 | 3 | **A CAN link in BUS-OFF after an e-stop or a loose connector** (2026-10-09) | The link service sets no `restart-ms`; only a shell restart clears it | The keeper restarts a link that isn't `ERROR-ACTIVE` once power is present, with backoff. Phase 1 ships this inside `openarm-up activate` first |
-| 4 | **Recovery advice nobody can follow** (F18, F19: "de-energize what?", a hidden confirm tap) | Recovery was a human procedure | No procedure: recovery is the keeper's job. `FAULT` names its one action |
+| 4 | **Recovery advice nobody can follow** (F18, F19: it didn't say what to de-energize, and its confirm tap was hidden) | Recovery was a human procedure | No procedure: recovery is the keeper's job. `FAULT` names its one action |
 | 5 | **Activation drives every joint to zero** (A1; today, handled joints would have swung up to 25°) | Recovery was itself a motion, so DEC-21 gated it on CH5 and it couldn't happen in OFF | **A1:** activation holds the measured pose. Then it isn't motion, needs no CH5, and can be automatic |
 | 6 | **A half-dead stack**: the launch process is alive and the control node dead, so `start` says "already running" and `activate` fails | Liveness was read from the wrong process | The keeper checks the controller manager itself, and restarts the stack when it's dead |
 | 7 | **An energized arm frozen away from stow can't be brought down without `park`** (motion, CH5-gated) | DOWN refuses to drop a loaded arm | Mostly gone: a frozen arm is just `HOLD`, which is normal. DOWN stays a maintenance action |
@@ -393,8 +393,8 @@ calls for, holding its own controller-manager connection.
 | contactor open | `UNPOWERED`; do nothing. Never touch a link that has no power behind it |
 
 **The human act after an e-stop stays the same as the base's: clearing the e-stop.** For the drive
-that's the only step. The arms then heal without a second action, which is the user's "back to an
-activated state".
+that's the only step. The arms then heal without a second action, which is what the
+user asked for.
 
 ### Motion is gated like the base
 

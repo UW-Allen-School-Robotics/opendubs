@@ -8,12 +8,12 @@ when done. **Never push to `main`, never merge, never enable auto-merge.**
 
 ---
 
-## 1. What was asked for, in the requester's words
+## 1. What was asked for
 
-> "build the bones of a composer — likely with a timeline view — while also thinking about how to
-> utilize the resources onboard to enable the composition. Things I want to explore include using
-> the arm freedrive concept to 'teach' keyframe-like poses, music synchronization, leverage the
-> Tab5 [and] the Android tablet for audio in/out during the performance."
+The request is for the foundations of a composer, most likely with a timeline view, that also uses the
+robot's own hardware to help with composing. Three ideas to explore: posing the arms by hand (freedrive)
+to teach keyframes, synchronizing to music, and using the Tab5 and the Android tablet for audio in and
+out during a performance.
 
 The composer choreographs: the **mecanum base**, the **Z-axis lift**, **two 7-DoF arms + grippers**,
 the **head** (pan/tilt + the Tab5 face), and **audio out** (music, earcons).

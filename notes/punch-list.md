@@ -242,7 +242,7 @@ stands between the model and a TF tree (§0d).
 
 ## 0c-ii. The dashboard's AI TRACKING button — fixed 2026-10-01
 
-A contributor reported it "doesn't work". The endpoint existed; what it did was wrong.
+A contributor reported that the button failed. The endpoint existed; what it did was wrong.
 
 It `subprocess.Popen`'d `yolo_tracker.py` from the backend with the Tab5's address hardcoded as
 `10.42.2.14`, ignoring the systemd unit. Three failure modes: a second copy fought the service for
