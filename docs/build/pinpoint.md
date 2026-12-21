@@ -67,7 +67,7 @@ The module hand-mounts to the rear rail with **3D-printed M10 thumb screws** tha
 |---|---|---:|---|
 | 3D-printed module housing | — | 1 | Holds the Pinpoint computer + pods; STLs in hardware/ TBD |
 | M10 thumb screw (3D-printed) | — | 2 | Hand-tightens the module to the rear rail; confirm qty |
-| [M10 riv-nut](https://a.co/d/07JbuGAl) | — | 2 | Set into the rail's 14 mm holes; rivnut install is a FOLLOW-ON base-frame step; confirm qty |
+| [M10 riv-nut](https://a.co/d/07JbuGAl) | — | 2 | Set into the rail's 14 mm holes; quantities follow the modules that use them; buy at least one pack |
 
 **Mounting tools**
 

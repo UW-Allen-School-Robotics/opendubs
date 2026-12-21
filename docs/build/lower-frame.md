@@ -23,7 +23,7 @@ here" so you can see where the part you're about to install belongs.
 
 1. **[Base Frame](base-frame.md)** — the goBILDA chassis; defines the coordinate origin.
 2. **[Rivnut Installation](rivnuts.md)** — set M10 riv-nuts into the bare frame (far easier now than later).
-3. **[Thor Install](thor-install.md)** — mount the NVIDIA Jetson AGX Thor to the frame in its printed cradle.
+3. **[Thor Install](thor-install.md)** — build the compute frame that clamps the NVIDIA Jetson AGX Thor and carries the router level.
 4. **[Electronics Bay](electronics-bay.md)** — power distribution, drive electronics, I²C hub.
 5. **[Mini Power Module](mini-power-module.md)** — the 24 V logic bus; six fused branches out of the electronics bay.
 6. **[Power Bay](power-bay.md)** — drive-bus distribution behind the e-stop contactor.
