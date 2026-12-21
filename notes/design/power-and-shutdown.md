@@ -391,7 +391,7 @@ means the robot is off or e-stopped. The behaviour is driven by `ACTION_POWER_CO
 nothing. Samsung's *Double tap to turn on screen* would make a double tap wake it, where the tablet
 has that setting: to check at the tablet. The side key always does.
 
-**The side key, before 0.5.0** (the user: "isn't working as expected while our app is running").
+**The side key, before 0.5.0** (the user reported that it misbehaved while the kiosk app ran).
 Read from the code and §7's bench probe, not yet watched on the robot's tablet:
 - **Long press: did nothing.** `LOCK_TASK_FEATURE_NONE` blocks the power menu, and Samsung's default
   (`power_button_long_press` = `103`) sends the hold to the assistant, which lock task also blocks. Fixed by P-1.

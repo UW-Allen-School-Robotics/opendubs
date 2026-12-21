@@ -25,7 +25,7 @@ page (notes/design/display-devices.md):
 Every answer carries Access-Control-Allow-Origin: *, and a preflight is answered with
 Access-Control-Allow-Private-Network: true (the page comes from the robot; this is localhost).
 
-THE MEDIA SYNC ("like Netflix downloads", the user, 2026-10-21): the robot's show videos, then its songs,
+THE MEDIA SYNC (the user's decision, 2026-10-21): the robot's show videos, then its songs,
 copied to the media partition (stage-media, a USB stick; the system root stays read-only) while the robot
 is idle, so a show plays with no Wi-Fi. From the robot's library: GET /api/library/index (with its ETag),
 GET /api/library/item/<sha256>. Never while a show is armed or playing (GET /api/stage: show.state

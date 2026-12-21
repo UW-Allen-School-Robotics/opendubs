@@ -92,7 +92,7 @@ for (const name of Object.keys(EMOTES)) {
 }
 
 // ---- 5. no emote touches the pupil ---------------------------------------------------------------
-// "The pupil is too big for several of them -- in general we're walking into the uncanny valley."
+// The maintainers rejected per-emote pupil sizes: several were too large and made the face unsettling.
 // The channel is gone rather than tuned, so there is nothing to creep back.
 {
   const fields = new Set();

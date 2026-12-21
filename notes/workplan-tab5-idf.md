@@ -32,10 +32,10 @@ getting the function and the aesthetics right. Trying things is the point; untra
 
 | # | Question | Kill criterion |
 |---|---|---|
-| **1.1** | ~~Does LVGL + PPA give better eye animation than we could hand-build?~~ | **PASSED, 2026-10-05 — "a clear unequivocal go for abandoning the bespoke approach".** Judged materially better on the desktop build, then built at 2.76 MB and **animating on the Tab5**. `smooth_ui_toolkit` is a motion.dev-style system — springs, easings, sequences, delay/repeat, completion callbacks — against one exponential lerp. **The IDF route is the target architecture; the bespoke M5GFX face is superseded.** |
+| **1.1** | ~~Does LVGL + PPA give better eye animation than we could hand-build?~~ | **PASSED, 2026-10-05: the team approved dropping the bespoke approach.** Judged materially better on the desktop build, then built at 2.76 MB and **animating on the Tab5**. `smooth_ui_toolkit` is a motion.dev-style system — springs, easings, sequences, delay/repeat, completion callbacks — against one exponential lerp. **The IDF route is the target architecture; the bespoke M5GFX face is superseded.** |
 | 1.2 | **Eyes and emotes.** Core geometry and rendering settled in 1.2a; remaining sub-items below: layered, PPA-blitted, shape-based gaze, saccadic motion already specified. | Judged by eye, by the team. Nothing else can judge it. |
 | 1.2b | ~~OpenDubs splash~~ **DONE, 2026-10-05** (commit 7732192).** Replace the M5Stack splash.** The boot currently shows the Tab5 vendor splash. `app_startup_anim` is the demo's own startup animation app and is the natural place; the robot should not boot into someone else's branding. | Looks like our robot, not a dev board. |
-| 1.2a | ~~Eye geometry~~ | **DONE, 2026-10-05** — "generally this is much better". 480×480 (41.5 mm) at a 0.34 eye-width gap, radial body shading, soft radial catchlight **inside the pupil**, `lv_line` eyebrows with sprung raise and angle. Human-scale IPD was tried and **rejected**: it read human but less friendly, so gap-as-a-fraction-of-eye-width is the dial and 0.34 is the value. Minor tweaks deferred. |
+| 1.2a | ~~Eye geometry~~ | **DONE, 2026-10-05**, and approved as a clear improvement. 480×480 (41.5 mm) at a 0.34 eye-width gap, radial body shading, soft radial catchlight **inside the pupil**, `lv_line` eyebrows with sprung raise and angle. Human-scale IPD was tried and **rejected**: it read human but less friendly, so gap-as-a-fraction-of-eye-width is the dial and 0.34 is the value. Minor tweaks deferred. |
 | 1.2c | ~~State machine port~~ | **DONE, 2026-10-05.** All seven states ported verbatim from `ui_shared.cpp`, each of the seven `Expr` parameters on its own `AnimateValue`. `tilt` drives both the brow angle and the upper-corner cut, `bow` carves the lower lid, `squint` eats height and shifts the centre, `lookY` biases vertically, and state colour animates too. Cuts and bows are **hidden** when their parameter is ~0, so unused states cost nothing. State currently cycles on the bench; Phase 2 wires `STATE <NAME>` from the StamPLC. |
 | 1.2d | ~~Perimeter band~~ | **DONE, 2026-10-05.** Full perimeter, 16 px, 48 opacity-animated segments — not a gradient ring or `lv_arc`, which render through a layer. **Colour = state, motion = activity**: idle breathes, listening sweeps slowly, thinking sweeps fast and tight, speaking pulses (envelope stubbed), **fault flashes hard and is owned by DEGRADED/E_STOP so no theme can re-time it**. Eyes keep state colour for now, to be judged by eye. |
 | 1.2e | ~~Funny quotes~~ **DONE, 2026-10-05** (commit 7732192). **Funny quotes** preserved in their own bottom region; yield immediately to real state or a person. | Still funny, never in the way. |
@@ -122,8 +122,8 @@ m5stack_tab5   Oct  5 2026 09:29:21   v5.5.5      <- app descriptor at 0x10000
 **CORRECTION, same day: I over-claimed this, and the over-claim caused a long bad detour.** What
 is proven below is that **the MODEL runs**. It exercises **no part of the camera** — the live path
 had not run once when I wrote "face detection WORKS". Live camera detection is **not working**; see
-`notes/design/tab5-face-tracking.md` §4. The team's words for the error, which are the right ones: *a
-test without me in frame won't prove anything.*
+`notes/design/tab5-face-tracking.md` §4. The team named the error correctly: a
+test with nobody in front of the camera proves nothing.
 
 **~25 ms per inference, ~38 fps, score 0.835, and the identical bounding box on eight consecutive
 runs** — the determinism the fixed reference image was chosen for. No assert. ESP-Hosted starts
@@ -491,8 +491,8 @@ head accepts the same `OTA` command and would install the Arduino image.
 
 *The original gate, kept for the record:*
 
-The team's call, and it is the right one: *"we need to get the whole stack up and running and have a
-viable ready-to-ship product before we change the canonical flash method."* A documented procedure's
+The team's call, and it is the right one: the canonical flash method changes only once the whole stack
+runs and the product is ready to ship. A documented procedure's
 entire value is that every row is known to work; swapping one for a path whose firmware is still
 ~40% of a head controller would spend that credibility to buy nothing.
 
@@ -765,7 +765,7 @@ revisit it, and `tof.cpp` says so at the omission.
 Deciding this by one physical test rather than by changing the budget and re-testing together is
 the repo's own rule — change one variable at a time — and it saved the whole port.
 
-**Open nit, not a defect:** the team's note that "out of range is a misreport". The sensor genuinely is
+**Open nit, not a defect:** the team reads the panel's "out of range" as a wrong report. The sensor genuinely is
 out of range when nothing is in front of it, but the phrase reads as a fault rather than as a
 normal condition. Wording only — something like "nothing in range" would carry the same fact
 without implying something is broken.

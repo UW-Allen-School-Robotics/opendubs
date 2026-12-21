@@ -22,7 +22,7 @@ the screen's EDID mode or a forced one (`stage.conf`, applied as the kernel's `v
 restarting the browser (udev), a virtual output when no screen is attached so the sound still plays; a
 read-only root (overlay); one settings file on the boot partition; a local agent on `127.0.0.1:8095`.
 
-**Its own copies of the show videos** (the user, 2026-10-21: "like Netflix downloads", so a show plays
+**Its own copies of the show videos** (the user's decision, 2026-10-21, so a show plays
 with no Wi-Fi): a USB stick, labelled `stage-media`, is the box's one writable store, beside the
 read-only system. The agent copies the robot's library items of kind video, then song, newest first,
 while the robot is idle (`/api/stage`: no show loaded or playing), from `/api/library/index` (ETag) and

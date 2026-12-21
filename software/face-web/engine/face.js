@@ -242,8 +242,8 @@ export class Face {
     if (!t || !Number.isFinite(t.x) || !Number.isFinite(t.y)) return null;
     if (typeof t.at === "number" && !(now - t.at < TARGET_FRESH_MS)) return null;
     // THE TARGET, NOT THE GAZE, and the difference is the whole design. I had this the other way
-    // round until the maintainers said what they actually wanted from it: "the eyes SEEM to be
-    // tracking but I have no idea what you're seeing or even when you're looking." Where the eyes
+    // round until the maintainers said what they actually wanted from it: to know what the robot
+    // sees and when it is looking, which the eyes alone did not show. Where the eyes
     // POINT is already on screen -- they are the largest thing on the face. What is invisible is
     // what the robot has DETECTED. So the box marks the detection and you judge the eyes against
     // it; a box derived from the gaze would only ever agree with the eyes and could never

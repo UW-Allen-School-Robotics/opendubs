@@ -248,7 +248,7 @@ private:
     // refusal that is no longer happening. But it meant that releasing the stick for longer
     // than 2 s cleared the very flag consent was looking for, so the re-command was refused
     // and the operator had to re-command between dwellMs_ (600 ms) and kHoldShowMs (2000 ms).
-    // That is the "just-right flick of the stick" the lift was reported to need, and it also
+    // That is why the lift was reported to need a precisely timed movement of the stick, and it also
     // made the indication flap HOLD -> ok -> HOLD at a constant height.
     //
     // armed_ persists until consent is granted or the platform leaves the zone. It is what the

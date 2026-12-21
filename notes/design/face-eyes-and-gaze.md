@@ -1,7 +1,7 @@
 # Eyes and gaze on the tablet: is scaling the eyes the right channel?
 
-**The question, asked directly by the maintainers on 2026-10-08:** *"should we be just scaling the
-eyes, or are there better approaches?"*
+**The question, raised by the maintainers on 2026-10-08:** is scaling the eyes the right way to show
+expression, or is another approach better?
 
 **THE DECISION: no. Stop using scale as the expressive channel and move expression into LID SHAPE.**
 Keep scale for identity and for the two or three emotes where a size change genuinely is the

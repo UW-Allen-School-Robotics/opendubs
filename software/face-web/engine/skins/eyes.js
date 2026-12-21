@@ -8,8 +8,8 @@
 // notes/design/face-eyes-and-gaze.md has the reasoning; vocab.js's SHAPES table has the numbers.
 //
 // THE PUPIL IS FIXED at the baseline fraction and no emote changes it. The maintainers looked at
-// per-emote pupil sizes and rejected them -- "the pupil is too big for several of them, in general
-// we're walking into the uncanny valley" -- so the channel is not here to be tuned back in.
+// per-emote pupil sizes and rejected them, because several were too large and made the face unsettling,
+// so the channel is not here to be tuned back in.
 //
 // Every skin draws from the same per-eye inputs (Face.eyes()), so it blinks, emotes and looks the
 // same way as any other; only the drawing differs.

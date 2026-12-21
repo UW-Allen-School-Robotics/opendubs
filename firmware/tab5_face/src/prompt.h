@@ -3,8 +3,8 @@
 // The guard stops a descent near the bottom and will not resume it until the operator RELEASES
 // (stick centred, or button let go) for the dwell and then asks DOWN again. Every part of that
 // was invisible: the PRISM turns red, which says "held" but not "here is how to proceed", and
-// the 600 ms dwell had no feedback at all. Operators learned it as "a just-right flick of the
-// stick", which is the sound of a rule nobody can see.
+// the 600 ms dwell had no feedback at all. Operators learned it as a precisely timed
+// movement of the stick, which is how a rule nobody can see feels.
 //
 // This adds no authority and changes no safety logic. It reads the guard flag the head ALREADY
 // receives (LIFT frame, bit 2 -> LiftController::Snapshot::guardHold) and turns it into a banner

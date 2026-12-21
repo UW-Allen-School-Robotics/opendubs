@@ -46,8 +46,7 @@ history.
 ### Urgent / high
 
 **S1 · Live secret: robot Wi-Fi password hard-coded.** · **CLEARED 2026-10-26 by the user**: the
-pre-shared key was rotated at the router, and the old one works nowhere ("the leaked password is
-dead"). The literal was removed from `main` in PR #126. It stays in history and in PR refs, where it
+pre-shared key was rotated at the router, and the old one works nowhere. The literal was removed from `main` in PR #126. It stays in history and in PR refs, where it
 is now harmless. The old-against-new comparison with `ops/wifi.env` is dropped by decision.
 - `firmware/tab5_face/src/main.cpp:316` passes the robot network's SSID and pre-shared key as
   string literals to `WiFi.begin()` (value redacted).
